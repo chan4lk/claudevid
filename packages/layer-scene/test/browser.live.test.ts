@@ -59,6 +59,10 @@ describe.skipIf(!hasChrome)("scene pages in Chrome", () => {
     await expect(openScenePage(browser, layer("isolation.html"))).rejects.toThrow(/isolation\.html": (blocked|file not found)/);
   });
 
+  it.each(["no-scene.html", "never-ready.html"])("gives up on %s and names it (AC7)", async (name) => {
+    await expect(openScenePage(browser, layer(name), 500)).rejects.toThrow(new RegExp(`${name}.*no window.scene, or its ready`));
+  });
+
   it.each([
     ["throws.html", "boom"],
     ["never.html", "bad start"],
@@ -66,6 +70,7 @@ describe.skipIf(!hasChrome)("scene pages in Chrome", () => {
     ["late-timer.html", "late boom"],
     ["late-promise.html", "late rejection"],
     ["late-image.html", "file not found.*gone.png"],
+    ["reject-image.html", "file not found.*gone.png"],
     ["missing-image.html", "file not found.*logo.png"],
     ["bad-escape.html", "could not load.*100%.png"],
     ["bad-utf8.html", "could not load.*%E0%A4%A"],

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseSpec } from "@claudevid/core";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import "../src/index.js";
 import { hasChrome } from "../../layer-scene/test/chrome.js";
 import { runRenderPipeline } from "../src/render-pipeline.js";
@@ -44,6 +44,18 @@ describe.skipIf(!ready)("scene layer through the render pipeline", () => {
     expect(at(later, 170, 70)[1]).toBeLessThan(80);
   });
 
+  it("counts the page's time from the layer's start, under later text (AC3)", async () => {
+    const text = { type: "text", text: "███", fontSize: 40, color: "#00ff00", x: 60, y: 100 };
+    const file = await render("moving.html", { start: 0.5, params: { speed: 200 } }, [text]);
+    expect(at(rgb(file, 4), 20, 45)[0]).toBeLessThan(15); // not there yet
+    expect(at(rgb(file, 5), 20, 45)[0]).toBeGreaterThan(240); // its own zero
+    expect(at(rgb(file, 8), 80, 45)[0]).toBeGreaterThan(240); // 0.3 s in: from x = 60 to 100
+    const px = rgb(file, 8);
+    const green = Array.from({ length: 320 * 180 }, (_, i) => at(px, i % 320, Math.floor(i / 320)))
+      .filter(([r, g, b]) => g! > 200 && r! < 90 && b! < 90).length;
+    expect(green).toBeGreaterThan(100);
+  });
+
   it("blurs a moving edge only when asked (AC8)", async () => {
     const greys = async (blur: number) => {
       const px = rgb(await render("moving.html", { blur, params: { speed: 300 } }), 1);
@@ -55,7 +67,13 @@ describe.skipIf(!ready)("scene layer through the render pipeline", () => {
   });
 
   it("keeps pure colours within 4 levels (AC12)", async () => {
-    const px = rgb(await render("rgb.html", {}), 5);
+    const file = await render("rgb.html", {});
+    const tags = execFileSync("ffprobe", ["-v", "error", "-show_entries",
+      "stream=color_range,color_space,color_primaries,color_transfer", "-of", "json", file]);
+    expect(JSON.parse(tags.toString()).streams[0]).toEqual({
+      color_range: "tv", color_space: "bt709", color_primaries: "bt709", color_transfer: "bt709",
+    });
+    const px = rgb(file, 5);
     [[20, [255, 0, 0]], [80, [0, 255, 0]], [140, [0, 0, 255]]].forEach(([x, want]) => {
       at(px, x as number, 45).forEach((v, i) => expect(Math.abs(v - (want as number[])[i]!)).toBeLessThanOrEqual(4));
     });
@@ -69,6 +87,15 @@ describe.skipIf(!ready)("scene layer through the render pipeline", () => {
     // At 0.5 s the 40 px bar starts at x = 20 in one video and x = 100 in the other.
     expect([at(rgb(slow, 5), 40, 45)[0]! > 200, at(rgb(slow, 5), 120, 45)[0]! > 200]).toEqual([true, false]);
     expect([at(rgb(fast, 5), 40, 45)[0]! > 200, at(rgb(fast, 5), 120, 45)[0]! > 200]).toEqual([false, true]);
+  });
+
+  it("names the scene file when Chrome is missing (AC7)", async () => {
+    vi.stubEnv("CLAUDEVID_CHROME", "/nonexistent/chrome");
+    try {
+      await expect(render("moving.html", {})).rejects.toThrow(/moving\.html.*CLAUDEVID_CHROME/);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("fails cleanly, leaving no FFmpeg or Chrome behind (AC7)", async () => {

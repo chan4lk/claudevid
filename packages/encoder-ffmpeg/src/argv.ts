@@ -24,6 +24,12 @@ export function buildArgv(input: ArgvInput): string[] {
     `${input.geometry.width}x${input.geometry.height}`,
     "-r",
     `${input.geometry.fps}`,
+    // Raw frames carry no colour description, and FFmpeg writes what the frames say over the output
+    // flags below: without these two the file's primaries and transfer read "unknown".
+    "-color_primaries",
+    "bt709",
+    "-color_trc",
+    "bt709",
     "-i",
     input.inputPath,
     "-fps_mode",

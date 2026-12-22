@@ -172,7 +172,11 @@ function firstLine(err: unknown): string {
   return text.replace(/^page\.evaluate: /, "").split("\n")[0]!;
 }
 
-export async function openScenePage(browser: Browser, layer: SceneLayer): Promise<ScenePage> {
+export async function openScenePage(
+  browser: Browser,
+  layer: SceneLayer,
+  readyTimeoutMs = READY_TIMEOUT_MS,
+): Promise<ScenePage> {
   let entry: string;
   try {
     entry = realpathSync(layer.src);
@@ -258,8 +262,8 @@ export async function openScenePage(browser: Browser, layer: SceneLayer): Promis
       started.catch(() => {});
       duration = await withTimeout(
         Promise.race([started, startFailure]),
-        READY_TIMEOUT_MS,
-        () => new Error("no window.scene, or its ready promise did not settle, within 30 s"),
+        readyTimeoutMs,
+        () => new Error(`no window.scene, or its ready promise did not settle, within ${readyTimeoutMs / 1000} s`),
       );
     } catch (err) {
       checkPage();
@@ -288,6 +292,7 @@ export async function openScenePage(browser: Browser, layer: SceneLayer): Promis
         try {
           shot = await withTimeout(work, SEEK_TIMEOUT_MS, () => new Error("no frame within 60 s"));
         } catch (err) {
+          checkPage();
           throw new SceneError(layer.src, `seek(${t.toFixed(3)}) failed: ${firstLine(err)}`);
         }
         checkPage(); // errors `seek` did not wait for: timers, promises, late files

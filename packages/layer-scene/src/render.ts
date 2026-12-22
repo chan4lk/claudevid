@@ -3,7 +3,7 @@ import type { Browser } from "playwright-core";
 import type { Timeline, TimelineLayer } from "@claudevid/core";
 import { registerPainter } from "@claudevid/renderer-canvas";
 
-import { launchChrome, openScenePage, type ScenePage } from "./browser.js";
+import { launchChrome, openScenePage, SceneError, type ScenePage } from "./browser.js";
 import type { SceneLayer } from "./schema.js";
 
 const PAGES = 3;
@@ -36,7 +36,12 @@ class SceneSource {
     this.blur = layer.blur ?? 1;
     this.total = frames * this.blur;
     this.pages = Array.from({ length: Math.min(PAGES, this.total) }, () =>
-      browser.then((b) => openScenePage(b, layer)),
+      browser.then(
+        (b) => openScenePage(b, layer),
+        (err: Error) => {
+          throw new SceneError(layer.src, err.message);
+        },
+      ),
     );
     this.queues = this.pages.map((page) => page.catch(() => {}));
     this.mix = createCanvas(layer.width, layer.height);

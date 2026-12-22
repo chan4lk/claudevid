@@ -62,6 +62,29 @@ describe.skipIf(!hasChrome)("example scenes", () => {
     }
   }, 60_000);
 
+  it.each(examples)("%s follows its tokens, weights and cues (AC11)", async (name) => {
+    const layer = load(name);
+    const frame = async (params: object, cues: object) => {
+      const page = await openScenePage(browser, {
+        ...layer,
+        params: { ...layer.params, ...params },
+        cues: { ...layer.cues, ...cues },
+      });
+      const shot = await page.capture(12);
+      await page.close();
+      return shot;
+    };
+    const usual = await frame({}, {});
+    expect((await frame({}, {})).equals(usual)).toBe(true);
+    const later = Object.fromEntries(Object.entries(layer.cues!).map(([cue, at]) => [cue, at + 1]));
+    const variants = [
+      await frame({ tokens: ["පූසා", "පැදුර", "මත", "වාඩි", "ශ්\u200dරී"] }, {}),
+      await frame({ weights: [0.6, 0.1, 0.1, 0.1, 0.1] }, {}),
+      await frame({}, later),
+    ];
+    for (const shot of variants) expect(shot.equals(usual)).toBe(false);
+  }, 60_000);
+
   const badWeights = [[0.5, 0.5], [1.2, -0.1, -0.1, 0, 0], [0.5, 0.5, 0.5, 0, 0], ["1", 0, 0, 0, 0]];
   it.each(examples.flatMap((name) => badWeights.map((weights) => [name, weights] as const)))(
     "%s refuses weights %j",
