@@ -48,6 +48,10 @@
 - **AC13** The packed tarball, installed in an empty folder, renders the 3D example.
 - **AC14** The `cartoon` and `realistic` examples pass AC10's freeze check.
 - **AC15** The director prompt, JSON schema and skill describe the scene layer.
+- **AC16** (added 2026-12-22 at the operator's request) `render` and `preview` take `--style 3d|cartoon|realistic`, which
+  swaps every page named `<name>-<style>.html`. The three example pages accept the same params, labels and cues.
+  `claudevid init` writes the example with all three pages. An unknown style, a missing version or a spec with no styled
+  page fails with a message.
 
 ## Edge cases
 

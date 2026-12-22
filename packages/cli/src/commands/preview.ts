@@ -20,7 +20,7 @@ import { createRenderer, createFrameBuffer } from "@claudevid/renderer-canvas";
 import { prepareSceneLayers } from "@claudevid/layer-scene";
 import { createCanvas, ImageData } from "@napi-rs/canvas";
 
-import { ArgError, findFlagValue, hasFlag } from "../args.js";
+import { ArgError, findFlagValue, findStyle, hasFlag, type SceneStyle } from "../args.js";
 import { runRenderPipeline } from "../render-pipeline.js";
 import { resolveSceneAudioPaths } from "../scene-audio-paths.js";
 
@@ -38,6 +38,7 @@ export interface PreviewCommandArgs {
   /** spec.md FR8 — extra allowed root for `scene.audio.src` resolution, in addition to the spec
    * file's own directory. */
   audioRoot?: string;
+  style?: SceneStyle;
 }
 
 /** Pure argument parsing — no filesystem access (NFR2, mirrors tools/motion-preview/src/args.ts
@@ -61,7 +62,7 @@ export function parsePreviewArgs(argv: string[]): PreviewCommandArgs {
     throw new ArgError(`--frames must be at most ${MAX_SHEET_FRAMES}, got ${sheetFrames}`);
   }
 
-  return { specPath, watch, sheetPath, sheetFrames, audioRoot };
+  return { specPath, watch, sheetPath, sheetFrames, audioRoot, style: findStyle(argv) };
 }
 
 /**
@@ -144,7 +145,7 @@ export async function renderContactSheet(
 /** Real (non-DI) `--watch` loop: re-reads, re-`parseSpec`s, and re-renders on every spec file
  * change, debounced 250ms. Never crashes the loop on a bad spec or a failed render — logs and
  * waits for the next change instead. Runs until the process is killed. */
-async function watchPreview(specPath: string, outputPath: string, audioRoot?: string): Promise<void> {
+async function watchPreview(specPath: string, outputPath: string, audioRoot?: string, style?: SceneStyle): Promise<void> {
   const rerender = async (): Promise<void> => {
     try {
       const raw = readFileSync(specPath, "utf-8");
@@ -159,7 +160,7 @@ async function watchPreview(specPath: string, outputPath: string, audioRoot?: st
       // spec.md FR7: re-resolve `scene.audio.src` on every re-render (a relative `src` is
       // resolved from the spec file's own, possibly-moved, directory each time — Edge Cases #4).
       const specDir = dirname(resolvePath(specPath));
-      const resolved = resolveSceneAudioPaths(result.spec, { specDir, audioRoot });
+      const resolved = resolveSceneAudioPaths(result.spec, { specDir, audioRoot, style });
       if (!resolved.ok) {
         const message = resolved.diagnostics
           .map((d) => `${d.path}: ${d.message}${d.suggestion ? `, suggestion: ${d.suggestion}` : ""}`)
@@ -230,7 +231,7 @@ export async function runPreviewFromCli(argv: string[]): Promise<void> {
   // covering the single-shot and `--sheet` paths (`--watch` re-resolves on every re-render, in
   // `watchPreview` above).
   const specDir = dirname(resolvePath(args.specPath));
-  const resolved = resolveSceneAudioPaths(result.spec, { specDir, audioRoot: args.audioRoot });
+  const resolved = resolveSceneAudioPaths(result.spec, { specDir, audioRoot: args.audioRoot, style: args.style });
   if (!resolved.ok) {
     const message = resolved.diagnostics
       .map((d) => `${d.path}: ${d.message}${d.suggestion ? `, suggestion: ${d.suggestion}` : ""}`)
@@ -258,7 +259,7 @@ export async function runPreviewFromCli(argv: string[]): Promise<void> {
   const outputPath = join(".claudevid", "preview.mp4");
 
   if (args.watch) {
-    await watchPreview(args.specPath, outputPath, args.audioRoot);
+    await watchPreview(args.specPath, outputPath, args.audioRoot, args.style);
     return;
   }
 

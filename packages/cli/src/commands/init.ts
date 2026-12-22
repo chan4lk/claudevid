@@ -1,12 +1,12 @@
 // `claudevid init` (spec.md FR1/AC1). Scaffolds claudevid.config.json, .claudevid/.gitignore, and
-// specs/example.json in the current directory. Refuses to overwrite an existing
+// specs/example.json in the current directory, plus specs/attention.json with its scene page in each style. Refuses to overwrite an existing
 // claudevid.config.json unless --force (mirrors tools/motion-preview's no-clobber pattern).
 
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve } from "node:path";
 
-import { ArgError, hasFlag } from "../args.js";
+import { ArgError, SCENE_STYLES, hasFlag } from "../args.js";
 
 export interface InitOptions {
   force?: boolean;
@@ -26,6 +26,7 @@ export interface InitDeps {
 // below; tests supply their own fakes keyed by these same names).
 const CONFIG_TEMPLATE = "claudevid.config.json";
 const EXAMPLE_SPEC_TEMPLATE = "example-spec.json";
+const STYLED_SPEC_TEMPLATE = "scenes/attention-3d.json";
 
 /**
  * Pure scaffolding logic, testable with fully injected fakes (no real disk I/O). Throws an
@@ -48,6 +49,12 @@ export function runInit(opts: InitOptions, deps: InitDeps): void {
 
   deps.mkdir(join(deps.cwd, "specs"));
   deps.writeFile(join(deps.cwd, "specs", "example.json"), exampleSpecContent);
+  // One animated spec with its page in every style, so `--style` works from the start.
+  deps.writeFile(join(deps.cwd, "specs", "attention.json"), deps.readFile(STYLED_SPEC_TEMPLATE));
+  for (const style of SCENE_STYLES) {
+    const page = `attention-${style}.html`;
+    deps.writeFile(join(deps.cwd, "specs", page), deps.readFile(`scenes/${page}`));
+  }
 }
 
 /** Locates the `templates/` directory relative to this bundle's own installed location — never

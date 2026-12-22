@@ -18,7 +18,9 @@ import { realpathSync, statSync } from "node:fs";
 import { isAbsolute, resolve as resolvePath, sep } from "node:path";
 
 import type { Diagnostic, Layer, ParseResult, Scene, VideoSpec } from "@claudevid/core";
-import { isSceneLayer } from "@claudevid/layer-scene";
+import { isSceneLayer, type SceneLayer } from "@claudevid/layer-scene";
+
+import { SCENE_STYLES, type SceneStyle } from "./args.js";
 
 /** Minimal shape this module needs from `fs.statSync` — real `fs.Stats` satisfies it structurally. */
 export type StatFn = (path: string) => { isFile(): boolean };
@@ -33,6 +35,8 @@ export interface ResolveSceneAudioPathsOptions {
   /** Extra allowed root a resolved `src` may live under, in addition to `specDir` (spec.md FR8).
    * When given, it — not `specDir` — is the only allowed root (spec.md edge case 6). */
   audioRoot?: string;
+  /** `--style`: swaps every scene page named `<name>-<style>.html` for its version in this style. */
+  style?: SceneStyle;
   /** Defaults to the real `fs.statSync`. Injected by tests to avoid touching real disk. */
   statFn?: StatFn;
   /** Defaults to the real `fs.realpathSync`. Injected by tests to avoid touching real disk. */
@@ -97,12 +101,20 @@ function resolveOnePath(
   return { ok: true, src: realPath };
 }
 
+const STYLED_PAGE = new RegExp(`-(${SCENE_STYLES.join("|")})(\\.html?)$`);
+
+function restyle(layer: SceneLayer, style: SceneStyle): SceneLayer {
+  if (STYLED_PAGE.exec(layer.src)?.[1] === style) return layer;
+  // The realistic kit averages its own shutter: more sub-frames would only cost time.
+  return { ...layer, src: layer.src.replace(STYLED_PAGE, `-${style}$2`), blur: style === "realistic" ? 1 : 2 };
+}
+
 /** Resolves the `src` of every `scene` layer, groups included, against the spec's own directory.
  * `--audio-root` does not apply: scene pages are code, not recordings. */
 function resolveSceneLayerPaths(
   layers: Layer[],
   pointer: string,
-  resolve: (src: string, pointer: string) => string,
+  resolve: (layer: SceneLayer, pointer: string) => SceneLayer,
 ): Layer[] {
   return layers.map((layer, index) => {
     const at = `${pointer}/${index}`;
@@ -111,7 +123,7 @@ function resolveSceneLayerPaths(
     }
     const candidate: unknown = layer;
     if (!isSceneLayer(candidate)) return layer;
-    return { ...candidate, src: resolve(candidate.src, `${at}/src`) } as unknown as Layer;
+    return resolve(candidate, `${at}/src`) as unknown as Layer;
   });
 }
 
@@ -135,12 +147,16 @@ export function resolveSceneAudioPaths(
   const rootReal = realpathFn(rootDisplay);
 
   const diagnostics: Diagnostic[] = [];
-  const resolveLayerSrc = (src: string, pointer: string): string => {
+  let styled = false;
+  const resolveLayerSrc = (original: SceneLayer, pointer: string): SceneLayer => {
+    const canRestyle = opts.style !== undefined && STYLED_PAGE.test(original.src);
+    styled ||= canRestyle;
+    const layer = canRestyle ? restyle(original, opts.style!) : original;
     const specReal = realpathFn(opts.specDir);
-    const result = resolveOnePath("scene", src, pointer, opts.specDir, specReal, statFn, realpathFn, opts.specDir);
-    if (result.ok) return result.src;
+    const result = resolveOnePath("scene", layer.src, pointer, opts.specDir, specReal, statFn, realpathFn, opts.specDir);
+    if (result.ok) return { ...layer, src: result.src };
     diagnostics.push(result.diagnostic);
-    return src;
+    return layer;
   };
   const scenes: Scene[] = spec.scenes.map((original, index) => {
     const layers = resolveSceneLayerPaths(original.layers, `/scenes/${index}/layers`, resolveLayerSrc);
@@ -157,6 +173,14 @@ export function resolveSceneAudioPaths(
 
     return { ...scene, audio: { ...scene.audio, src: result.src } };
   });
+
+  if (opts.style && !styled) {
+    diagnostics.push({
+      path: "/scenes",
+      message: `--style ${opts.style} changes nothing: no scene page is named like "<name>-${opts.style}.html"`,
+      suggestion: `name the pages of one scene ${SCENE_STYLES.map((name) => `"<name>-${name}.html"`).join(", ")}`,
+    });
+  }
 
   if (diagnostics.length > 0) {
     return { ok: false, diagnostics };

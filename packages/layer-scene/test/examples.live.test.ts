@@ -129,6 +129,35 @@ describe.skipIf(!hasChrome)("example scenes", () => {
     60_000,
   );
 
+  const pages = readdirSync(root).filter((name) => name.endsWith(".html"));
+  it.each(pages.flatMap((page) => examples.map((spec) => [page, spec] as const)))(
+    "%s runs with the values of %s (AC16)",
+    async (page, spec) => {
+      const opened = await openScenePage(browser, { ...load(spec), src: root + page });
+      for (const t of [0, 7, 12, 20, 23.9]) await opened.capture(t);
+      await opened.close();
+    },
+    60_000,
+  );
+
+  it.each(pages)("%s shows every shared label (AC16)", async (page) => {
+    const frames = async (labels: object) => {
+      const layer = load("attention-3d.json");
+      const opened = await openScenePage(browser, { ...layer, src: root + page, params: { ...layer.params, labels } });
+      const shots = [];
+      for (const t of [2.5, 7, 11.7, 14, 19]) shots.push(await opened.capture(t));
+      await opened.close();
+      return shots;
+    };
+    const usual = await frames({});
+    const unseen = [];
+    for (const name of ["tokens", "prefill", "attention", "blend", "decode", "cache", "model", "weights"]) {
+      const changed = await frames({ [name]: "වචන {token}" });
+      if (changed.every((shot, i) => shot.equals(usual[i]!))) unseen.push(name);
+    }
+    expect(unseen).toEqual(page === "attention-realistic.html" ? ["blend"] : []); // it has one caption for both beats
+  }, 60_000);
+
   it.each(["*", "a*b", "**", "$&"])("the realistic caption shows the token %j as it is", async (token) => {
     const layer = load("attention-realistic.json");
     const page = await openScenePage(browser, { ...layer, params: { tokens: ["a", "b", token] } });

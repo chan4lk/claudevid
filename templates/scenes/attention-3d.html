@@ -13,8 +13,8 @@ const { params = {}, cues = {} } = window.sceneInput ?? {};
 const { tokens = ["The", "cat", "sat", "on", "the"], output = ["mat", "."], fontFamily } = params;
 const weights = params.weights ?? (tokens.length === 5 ? [0.05, 0.3, 0.3, 0.25, 0.1] : tokens.map(() => 1 / tokens.length));
 const labels = {
-  intro: "Words become tokens", prefill: "Prefill: all at once", attention: "“{token}” asks every key", blend: "Values blend by weight",
-  decode: "Decode: one at a time", cache: "KV cache", model: "model", exampleWeights: "example weights", ...params.labels,
+  tokens: "Words become tokens", prefill: "Prefill: all at once", attention: "“{token}” asks every key", blend: "Values blend by weight",
+  decode: "Decode: one at a time", cache: "KV cache", model: "model", weights: "example weights", ...params.labels,
 };
 const n = tokens.length, words = [...tokens, ...output], last = n - 1;
 if (n < 3 || n > 8) throw new Error(`params.tokens needs 3 to 8 words, got ${n}`);
@@ -62,7 +62,7 @@ for (const f of fans) {
   f.at = main ? new T.Vector3(mid, GAP, 1) : new T.Vector3(X[f.q], GAP, 0.55);
   f.fan = attentionFan(studio, {
     from: f.at.clone().setY(GAP + 0.3), to: f.w.map((_, i) => new T.Vector3(X[i], cache.lip, 0.15)), colors, weights: f.w, times: f,
-    stagger: main ? 0.06 : 0.02, percents: main, note: labels.exampleWeights, noteAt: f.at.clone().add(new T.Vector3(main ? 2.9 : -3, -0.1, 0.6)),
+    stagger: main ? 0.06 : 0.02, percents: main, note: labels.weights, noteAt: f.at.clone().add(new T.Vector3(main ? 2.9 : -3, -0.1, 0.6)),
   });
   if (f.land) f.orb = blendOrb(studio, { colors, weights: f.w });
 }
@@ -97,7 +97,7 @@ shots.push({ t: END - 0.15, show: everything, from: [-4.4, 2.6, 20.4] });
 const moveCamera = cameraPath(studio, shots);
 
 const captions = rollingCaption(studio, [
-  { from: 0.5, to: at.prefill - 0.3, text: labels.intro }, { from: at.prefill, to: at.prefill + 2.6, text: labels.prefill },
+  { from: 0.5, to: at.prefill - 0.3, text: labels.tokens }, { from: at.prefill, to: at.prefill + 2.6, text: labels.prefill },
   { from: at.attention, to: at.blend - 0.2, text: labels.attention.replace("{token}", () => tokens[last]) }, { from: at.blend, to: at.decode - 0.3, text: labels.blend }, 
   { from: firstLanding - 1.3, to: firstLanding + 0.1, text: labels.decode }, // gone before the camera swings up, which would drag the tray behind it
 ]);

@@ -66,3 +66,5 @@ One new layer type, `scene`: a local HTML/JS page drawn in headless Chrome and s
 
 - Which style leads? **Decided 2026-12-22 by the operator: 3D first.** `stylized3d` ships first; `cartoon` and `realistic` follow as they are ready.
 - The review panel (party mode) was not run; the operator approved the proposal directly.
+
+Size waiver: the operator waived the 400-line cap on 2026-12-22; the engine and its three styles were built and tested together.

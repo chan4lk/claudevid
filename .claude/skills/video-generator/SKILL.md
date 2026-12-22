@@ -86,9 +86,23 @@ rather than text on a slide:
 
 It needs Google Chrome on the machine (or `CLAUDEVID_CHROME=<path to a Chromium binary>`).
 
-**Start from an example.** The package's `templates/scenes/` folder holds the same explanation
-(prefill, attention, decode) in each style. Copy the `.html` and `.json` pair beside your spec and
-change `params` and `cues`. For a new subject, build a page from the same kit:
+**Start from an example.** `claudevid init` writes `specs/attention.json`, an explanation of prefill,
+attention and decode, with its page in each style. Change `params` and `cues` there, and choose the
+style when you render:
+
+```bash
+claudevid render specs/attention.json --style cartoon --out video.mp4   # 3d, cartoon or realistic
+```
+
+`--style` works with `render` and `preview`. It swaps every page named `<name>-<style>.html` for its
+version in the chosen style, and sets the `blur` that suits it. Without it, the `src` in the spec
+decides. The three pages share their values: `tokens`, `output`, `weights`, `fontFamily`, the cues, and
+the labels `tokens`, `prefill`, `attention`, `blend`, `decode`, `cache`, `model` and `weights` (the
+realistic page has no `blend` caption). In a label, `{token}` is the last prompt word. Keep labels plain
+if you want to switch styles: `*stars*` (realistic) and `{query|text}` (cartoon) colour a phrase in one
+style only.
+
+For a new subject, build a page from the same kit:
 
 | Import | Style |
 |---|---|

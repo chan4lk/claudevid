@@ -46,6 +46,18 @@ describe("runInit (FR1/AC1)", () => {
     expect(deps.dirs.has("/project/specs")).toBe(true);
   });
 
+  it("scaffolds one animated spec with its page in every style (014 AC16)", () => {
+    const deps = makeDeps();
+    deps.readFile = (path) => `content of ${path}`;
+
+    runInit({}, deps);
+
+    expect(deps.writes.get("/project/specs/attention.json")).toBe("content of scenes/attention-3d.json");
+    for (const page of ["attention-3d.html", "attention-cartoon.html", "attention-realistic.html"]) {
+      expect(deps.writes.get(`/project/specs/${page}`)).toBe(`content of scenes/${page}`);
+    }
+  });
+
   it("refuses to overwrite an existing claudevid.config.json without --force", () => {
     const deps = makeDeps(new Set(["/project/claudevid.config.json"]));
 

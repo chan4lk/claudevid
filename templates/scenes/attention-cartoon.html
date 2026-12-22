@@ -16,12 +16,11 @@ const { params = {}, cues = {} } = window.sceneInput ?? {};
 const tokens = params.tokens ?? ["The", "cat", "sat", "on", "the"], output = params.output ?? ["mat", "."];
 const weights = params.weights ?? (tokens.length === 5 ? [0.05, 0.3, 0.3, 0.25, 0.1] : tokens.map(() => 1 / tokens.length));
 const labels = {
-  model: "MODEL", cache: "KV cache", weights: "example weights", ...params.labels,
-  captions: {
-    tokens: "Words become tokens", prefill: "Prefill: all at once", attention: "{query|Query} checks every {key|key}",
-    blend: "{value|Values} blend by weight", decode: "Decode: one at a time", ...params.labels?.captions,
-  },
+  model: "MODEL", cache: "KV cache", weights: "example weights",
+  tokens: "Words become tokens", prefill: "Prefill: all at once", attention: "{query|Query} checks every {key|key}",
+  blend: "{value|Values} blend by weight", decode: "Decode: one at a time", ...params.labels,
 };
+labels.attention = labels.attention.replace("{token}", () => tokens[tokens.length - 1]);
 if (tokens.length < 3 || tokens.length > 8) throw new Error(`params.tokens needs 3 to 8 tokens, got ${tokens.length}`);
 if (output.length < 1) throw new Error("params.output needs at least one token");
 checkWeights(weights, tokens.length);
@@ -205,7 +204,7 @@ function seek(t) {
   outputBirths.forEach((b) => burst(g, T - b + 0.05, ...POT, "#ffe9a0", 170, 12));
   foreground(g, cam, t, [-2290, 2560]); vignette(g, cam, focus);
   captionBand(g); const starts = [0.3, P, A, B, C, END];
-  ["tokens", "prefill", "attention", "blend", "decode"].forEach((name, i) => caption(g, labels.captions[name], T - starts[i] - (i ? 0.28 : 0), T - starts[i + 1]));
+  ["tokens", "prefill", "attention", "blend", "decode"].forEach((name, i) => caption(g, labels[name], T - starts[i] - (i ? 0.28 : 0), T - starts[i + 1]));
 }
 // Idle motion goes on after the last beat, so a layer up to a minute longer than the story never freezes.
 window.scene = { duration: CUES[4] + END - C + 60, seek };

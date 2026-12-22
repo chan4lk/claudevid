@@ -343,7 +343,7 @@ const ROLES = { query: "#ffd84a", key: "#7deaff", value: "#ff8a70" };
  * `{value|text}` colour a phrase. `u` = seconds since it entered, `gone` = seconds since it began to leave. */
 export function caption(g, s, u, gone = 0, y = 118) {
   if (u <= 0 || gone > 0.8) return;
-  const words = [...s.matchAll(/\{(\w+)\|([^}]*)\}|[^{]+/g)].flatMap((m) => (m[2] ?? m[0]).split(/(\s+)/).filter(Boolean).map((w) => [w, ROLES[m[1]] ?? "#fff3d6"]));
+  const words = [...s.matchAll(/\{(\w+)\|([^}]*)\}|[^{]+|\{/g)].flatMap((m) => (m[2] ?? m[0]).split(/(\s+)/).filter(Boolean).map((w) => [w, ROLES[m[1]] ?? "#fff3d6"]));
   g.font = `900 66px ${g.fontFamily}`;
   const wide = words.map(([w]) => g.measureText(w).width), total = wide.reduce((a, b) => a + b, 0), k = Math.min(1, 1640 / total);
   let x = -total / 2;

@@ -53,3 +53,11 @@ Each task commits only its own files, by exact path. Tests run with `npx pnpm@10
   - Depends: `T1`
   - Kind: frontend
   - Context: 58000
+
+### Wave 5 — Choosing a style
+
+- [x] `T8` — `--style` on `render` and `preview`, shared label names, `init` writes all three pages (AC16)
+  - Files: `packages/cli/src/args.ts`, `packages/cli/src/scene-audio-paths.ts`, `packages/cli/src/commands/init.ts`, `packages/cli/src/commands/preview.ts`, `packages/cli/src/commands/render.ts`, `templates/scenes`
+  - Depends: `T6`, `T7`
+  - Kind: backend
+  - Context: 30000

@@ -26,7 +26,7 @@
             "output": ["mat", "."],
             "weights": [0.05, 0.3, 0.3, 0.25, 0.1]
           },
-          "cues": { "prefill": 3.2, "attention": 9.2, "blend": 11.7, "decode": 14.1 }
+          "cues": { "prefill": 4, "attention": 9.6, "blend": 13, "decode": 15.9 }
         }
       ]
     }

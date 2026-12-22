@@ -26,14 +26,14 @@
             "output": ["mat", "."],
             "weights": [0.05, 0.3, 0.3, 0.25, 0.1],
             "labels": {
-              "intro": "Words become tokens",
+              "tokens": "Words become tokens",
               "prefill": "Prefill: all at once",
               "attention": "“{token}” asks every key",
               "blend": "Values blend by weight",
               "decode": "Decode: one at a time",
               "cache": "KV cache",
               "model": "model",
-              "exampleWeights": "example weights"
+              "weights": "example weights"
             }
           },
           "cues": { "prefill": 5, "attention": 9.4, "blend": 13.1, "decode": 16.2 }
