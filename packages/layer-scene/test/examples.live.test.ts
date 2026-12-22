@@ -129,6 +129,15 @@ describe.skipIf(!hasChrome)("example scenes", () => {
     60_000,
   );
 
+  it.each(["*", "a*b", "**", "$&"])("the realistic caption shows the token %j as it is", async (token) => {
+    const layer = load("attention-realistic.json");
+    const page = await openScenePage(browser, { ...layer, params: { tokens: ["a", "b", token] } });
+    const caption = browser.contexts().at(-1)!.pages()[0]!.locator(".caption", { hasText: "looks back" });
+    expect(await caption.textContent()).toBe(`Attention: “${token}” looks back`);
+    expect(await caption.locator("b").allTextContents()).toEqual(["Attention:"]);
+    await page.close();
+  }, 60_000);
+
   const badWeights = [[0.5, 0.5], [1.2, -0.1, -0.1, 0, 0], [0.5, 0.5, 0.5, 0, 0], ["1", 0, 0, 0, 0]];
   it.each(examples.flatMap((name) => badWeights.map((weights) => [name, weights] as const)))(
     "%s refuses weights %j",

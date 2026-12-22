@@ -392,13 +392,13 @@ function pose(t) {
 }
 
 /* ---------- captions ---------- */
-function text(html, start, end, room) {
+function text(label, start, end, room) {
   const e = document.createElement("div");
   e.className = "caption";
   e.style.fontFamily = SPOKEN;
-  html.replace("{token}", () => tokens.at(-1)).split("*").forEach((part, i) => {
+  label.split("*").forEach((part, i) => {
     const run = document.createElement(i % 2 ? "b" : "span");
-    run.textContent = part;
+    run.textContent = part.replace("{token}", () => tokens.at(-1)); // after the split: a word may hold a star
     e.append(run);
   });
   overlay.append(e);
