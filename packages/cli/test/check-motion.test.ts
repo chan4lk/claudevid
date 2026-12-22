@@ -2,10 +2,11 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { parseCheckMotionArgs, parseMotionLog, runCheckMotionFromCli } from "../src/commands/check-motion.js";
 
-const HEAD = "  Duration: 00:00:20.00, start: 0.000000\n";
+// The file is longer than its picture, as when the audio outlasts it.
+const HEAD = "  Duration: 00:00:30.00, start: 0.000000\nout_time=00:00:07.000000\nout_time=00:00:20.000000\n";
 
 describe("parseMotionLog", () => {
   it.each([
@@ -42,6 +43,24 @@ describe.skipIf(spawnSync("ffmpeg", ["-version"]).status !== 0)("check-motion on
     execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", source, "-pix_fmt", "yuv420p", file]);
     await runCheckMotionFromCli([file]);
     expect(process.exitCode).toBe(exit);
+  });
+  const still = "color=c=red:s=64x64:r=10:d=2", moving = "testsrc2=s=64x64:r=10:d=2";
+  const inTurn = "[0][1]concat=n=2:v=1:a=0[v]";
+  it.each([
+    ["a closed hold", [still, moving], inTurn, "frozen 2.0s of 4.0s"],
+    ["a hold open at the end", [moving, still], inTurn, "frozen 2.0s of 4.0s"],
+    ["a picture that starts late", [still, moving], "[0][1]concat=n=2:v=1:a=0,setpts=PTS+1/TB[v]", "frozen 2.0s of 4.0s"],
+  ])("measures the picture, not longer audio, with %s", async (name, [a, b], graph, message) => {
+    const file = join(dir, `${name}.mkv`);
+    execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", a!, "-f", "lavfi", "-i", b!, "-f", "lavfi", "-i", "sine=d=9",
+      "-filter_complex", graph, "-map", "[v]", "-map", "2:a", "-pix_fmt", "yuv420p", file]);
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      await runCheckMotionFromCli([file]);
+      expect(log.mock.calls[0]![0]).toContain(message);
+    } finally {
+      log.mockRestore();
+    }
   });
   it.each(["none.mp4", "", "pipe.mp4"])("refuses %j, which is not a file", async (name) => {
     if (name === "pipe.mp4") execFileSync("mkfifo", [join(dir, name)]);

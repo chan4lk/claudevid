@@ -41,10 +41,11 @@ export function parseCheckMotionArgs(argv: string[]): CheckMotionArgs {
   };
 }
 
-/** Reads FFmpeg's log. A hold still open at the end of the file has a start but no reported duration. */
+/** Reads FFmpeg's log and progress report. The length is that of the decoded picture: the file's own
+ * `Duration:` also covers audio that outlasts it. A hold still open at the end of the file has a start but no reported duration. */
 export function parseMotionLog(log: string): MotionReport {
-  const clock = /Duration: (\d+):(\d+):([\d.]+)/.exec(log);
-  if (!clock) throw new Error("FFmpeg reported no duration for this file");
+  const clock = [...log.matchAll(/^out_time=(\d+):(\d+):([\d.]+)/gm)].at(-1);
+  if (!clock) throw new Error("FFmpeg reported no duration for the picture in this file");
   const durationSeconds = Number(clock[1]) * 3600 + Number(clock[2]) * 60 + Number(clock[3]);
 
   const holds: { at: number; seconds: number }[] = [];
@@ -71,18 +72,20 @@ export function parseMotionLog(log: string): MotionReport {
 
 function runFreezeDetect(args: CheckMotionArgs): Promise<string> {
   return new Promise((resolve, reject) => {
-    const filter = `freezedetect=n=${NOISE}:d=${args.minHoldSeconds}`;
+    const filter = `setpts=PTS-STARTPTS,freezedetect=n=${NOISE}:d=${args.minHoldSeconds}`;
     // Without -xerror FFmpeg exits 0 on a damaged file, and the part it never read would count as moving.
     const child = spawn(
       "ffmpeg",
-      ["-nostdin", "-hide_banner", "-nostats", "-xerror", "-i", args.videoPath, "-map", "0:v:0", "-vf", filter, "-f", "null", "-"],
-      { stdio: ["ignore", "ignore", "pipe"] },
+      ["-nostdin", "-hide_banner", "-nostats", "-xerror", "-i", args.videoPath, "-map", "0:v:0", "-vf", filter, "-progress", "pipe:1", "-f", "null", "-"],
+      { stdio: ["ignore", "pipe", "pipe"] },
     );
     let log = "";
+    let progress = "";
+    child.stdout.on("data", (chunk) => (progress += chunk));
     child.stderr.on("data", (chunk) => (log += chunk));
     child.once("error", reject);
     child.once("close", (code) =>
-      code === 0 ? resolve(log) : reject(new Error(`ffmpeg could not read the whole of "${args.videoPath}": ${log.trim().split("\n").at(-1)}`)),
+      code === 0 ? resolve(`${log}\n${progress}`) : reject(new Error(`ffmpeg could not read the whole of "${args.videoPath}": ${log.trim().split("\n").at(-1)}`)),
     );
   });
 }
