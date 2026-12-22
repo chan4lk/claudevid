@@ -179,6 +179,15 @@ describe.skipIf(!hasChrome)("example scenes", () => {
     await page.close();
   }, 60_000);
 
+  const shared = ["tokens", "prefill", "attention", "blend", "decode", "cache", "model", "weights"];
+  it.each(pages.flatMap((page) => ["", " "].map((text) => [page, text] as const)))("%s plays to its end with every shared label set to %j", async (page, text) => {
+    const opened = await openScenePage(browser, {
+      ...load("attention-3d.json"), src: root + page, cues: {}, params: { labels: Object.fromEntries(shared.map((name) => [name, text])) },
+    });
+    for (const t of [1, 6, 11, 14, 18, 23]) await opened.capture(t);
+    await opened.close();
+  }, 60_000);
+
   it.each([
     ["{key|c}", "{token}", "{key|c}"],
     ["{query|c}", "say {token} now", "say {query|c} now"],

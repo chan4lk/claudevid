@@ -177,7 +177,7 @@ export function attentionFan(studio, { from, to, colors, weights, times, stagger
     const m = label(studio, text, { em, color: "#fff4e4", background }); m.renderOrder = 9; m.material.depthTest = false; return m;
   };
   const pills = percents ? weights.map((w) => overlay(`${Math.round(w * 100)}%`, 0.33, INK)) : [];
-  const tag = note && overlay(note, 0.38, "#6b4a86"); tag?.position.copy(noteAt);
+  const tag = note ? overlay(note, 0.38, "#6b4a86") : undefined; tag?.position.copy(noteAt);
   const curves = to.map((end) => new T.CubicBezierCurve3(from, new T.Vector3(lerp(from.x, end.x, 0.12), from.y + 0.75, from.z), new T.Vector3(end.x, end.y - 1.05, lerp(from.z, end.z, 0.7)), end));
   const show = (m, p) => { m.visible = p > 0.01; m.scale.setScalar(Math.max(TINY, p)); m.quaternion.copy(studio.camera.quaternion); };
   return {
