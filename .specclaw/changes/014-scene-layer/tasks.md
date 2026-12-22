@@ -35,7 +35,7 @@ Each task commits only its own files, by exact path. Tests run with `npx pnpm@10
   - Depends: `T2`
   - Kind: docs
   - Context: 40000
-- [ ] `T5` — Packaging: library files, dependencies, tarball smoke test (AC13)
+- [x] `T5` — Packaging: library files, dependencies, tarball smoke test (AC13)
   - Files: `scripts/build-dist-package.mjs`
   - Depends: `T2`, `T3`
   - Kind: config
