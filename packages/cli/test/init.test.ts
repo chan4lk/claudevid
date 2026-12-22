@@ -65,6 +65,17 @@ describe("runInit (FR1/AC1)", () => {
     expect(deps.writes.size).toBe(0);
   });
 
+  it.each([
+    "specs/example.json", "specs/attention.json", "specs/attention-3d.html", "specs/attention-cartoon.html", "specs/attention-realistic.html",
+  ])("refuses to overwrite an edited %s without --force", (file) => {
+    const deps = makeDeps(new Set([`/project/${file}`]));
+
+    expect(() => runInit({}, deps)).toThrow(file);
+    expect(deps.writes.size).toBe(0);
+    runInit({ force: true }, deps);
+    expect(deps.writes.has(`/project/${file}`)).toBe(true);
+  });
+
   it("overwrites an existing claudevid.config.json when --force is set", () => {
     const deps = makeDeps(new Set(["/project/claudevid.config.json"]));
 

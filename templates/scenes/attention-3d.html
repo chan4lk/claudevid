@@ -3,7 +3,7 @@
 <title>Prefill, attention and decode in stylized 3D</title>
 <script type="module">
 import * as T from "three";
-import { checkWeights, lerp, smooth, spring, drift } from "claudevid/motion";
+import { checkWeights, checkWords, lerp, smooth, spring, drift } from "claudevid/motion";
 import {
   TOKEN_COLORS, attentionFan, blendOrb, box, bump, cacheRack, cameraPath, clay, clayStudio, layerStack, mixColors, rollingCaption, token,
 } from "claudevid/stage3d";
@@ -17,8 +17,8 @@ const labels = {
   decode: "Decode: one at a time", cache: "KV cache", model: "model", weights: "example weights", ...params.labels,
 };
 const n = tokens.length, words = [...tokens, ...output], last = n - 1;
-if (n < 3 || n > 8) throw new Error(`params.tokens needs 3 to 8 words, got ${n}`);
-if (output.length < 1) throw new Error("params.output needs at least 1 word");
+checkWords("tokens", tokens, 3, 8);
+checkWords("output", output, 1, 4);
 checkWeights(weights, n);
 
 // Each beat needs this long before the next can begin. A cue that is not given keeps its usual gap to the one before.

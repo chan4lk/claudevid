@@ -23,7 +23,7 @@ describe("parseMotionLog", () => {
 });
 
 describe("parseCheckMotionArgs", () => {
-  it.each([[[]], [["--max-frozen", "5"]], [["a.mp4", "--max-frozen", "x"]], [["a.mp4", "--max-frozen", "101"]]])(
+  it.each([[[]], [["--max-frozen", "5"]], [["a.mp4", "--max-frozen", "x"]], [["a.mp4", "--max-frozen", "101"]], [["a.mp4", "--max-frozn", "5"]], [["a.mp4", "b.mp4"]]])(
     "rejects %j",
     (argv) => expect(() => parseCheckMotionArgs(argv)).toThrow(),
   );

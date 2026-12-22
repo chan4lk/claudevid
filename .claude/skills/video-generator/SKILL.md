@@ -96,7 +96,7 @@ claudevid render specs/attention.json --style cartoon --out video.mp4   # 3d, ca
 
 `--style` works with `render` and `preview`. It swaps every page named `<name>-<style>.html` for its
 version in the chosen style, and sets the `blur` that suits it. Without it, the `src` in the spec
-decides. The three pages share their values: `tokens`, `output`, `weights`, `fontFamily`, the cues, and
+decides. The three pages share their values: `tokens` (3 to 8), `output` (1 to 4), `weights`, `fontFamily`, the cues, and
 the labels `tokens`, `prefill`, `attention`, `blend`, `decode`, `cache`, `model` and `weights` (the
 realistic page has no `blend` caption). In a label, `{token}` is the last prompt word. Keep labels plain
 if you want to switch styles: `*stars*` (realistic) and `{query|text}` (cartoon) colour a phrase in one

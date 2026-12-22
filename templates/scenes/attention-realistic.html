@@ -16,7 +16,7 @@
 <script type="module">
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { checkWeights, clamp, drift, lerp, rng, smooth, spring } from "claudevid/motion";
+import { checkWeights, checkWords, clamp, drift, lerp, rng, smooth, spring } from "claudevid/motion";
 import {
   SINHALA_FONTS, accumulate, beam, box, cameraTrack, cylinder, dust, filmGrade, glow, labelCard, labelTexture, lathe,
   layeredVial, materials, mesh, odometer, roomLight, surface, weightedBeads, worldUV,
@@ -39,9 +39,8 @@ const labels = {
   q: "Q", k: "K", v: "V",
   ...params.labels,
 };
-const words = (list) => Array.isArray(list) && list.every((w) => typeof w === "string" && w.trim());
-if (!words(tokens) || tokens.length < 3 || tokens.length > 8) throw new Error("params.tokens must be 3 to 8 words");
-if (!words(output) || output.length < 1 || output.length > 4) throw new Error("params.output must be 1 to 4 words");
+checkWords("tokens", tokens, 3, 8);
+checkWords("output", output, 1, 4);
 checkWeights(weights, tokens.length);
 const total = weights.reduce((a, w) => a + w, 0);
 

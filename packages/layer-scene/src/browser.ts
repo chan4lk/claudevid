@@ -194,11 +194,10 @@ export async function openScenePage(
       ["/@three/", threeRoot()],
       ["/", root],
     ];
-    const thrown: string[] = [];
-    const refused: string[] = [];
-    await context.route("**/*", (route) => serve(route, mounts, (reason) => refused.push(reason)));
+    const problems: string[] = []; // any entry stops the render; ours go first, as they say more than Chrome's console
+    await context.route("**/*", (route) => serve(route, mounts, (reason) => problems.unshift(reason)));
     await context.routeWebSocket(/.*/, async (ws) => {
-      refused.push(`blocked ${ws.url()}: scenes cannot open connections`);
+      problems.unshift(`blocked ${ws.url()}: scenes cannot open connections`);
       await ws.close();
     });
     await context.addInitScript((input) => {
@@ -222,25 +221,23 @@ export async function openScenePage(
     }, { params: layer.params ?? {}, cues: layer.cues ?? {} });
 
     const page: Page = await context.newPage();
-    const logged: string[] = [];
     let failStart: (err: Error) => void;
     const startFailure = new Promise<never>((_, reject) => (failStart = reject));
     startFailure.catch(() => {});
     page.on("pageerror", (err) => {
-      thrown.push(err.message);
+      problems.push(err.message);
       failStart(err);
     });
     page.on("console", (msg) => {
-      if (msg.type() === "error") logged.push(msg.text());
+      if (msg.type() === "error") problems.push(msg.text()); // Three.js reports a broken shader only here
     });
     // The page's CSP stops most outside requests before they reach `serve`.
     page.on("requestfailed", (request) => {
-      if (request.failure()?.errorText === "csp") refused.push(`blocked ${request.url()} by the scene's security policy`);
+      if (request.failure()?.errorText === "csp") problems.unshift(`blocked ${request.url()} by the scene's security policy`);
     });
     const checkPage = () => {
-      // Three.js reports a shader that does not compile only through console.error.
-      const problem = thrown[0] ?? refused[0] ?? logged[0];
-      if (problem) throw new SceneError(layer.src, problem);
+      if (problems.length === 0) return;
+      throw new SceneError(layer.src, problems.find(Boolean) ?? "the page reported an error without a message");
     };
     try {
       await page.goto(`${ORIGIN}/${encodeURIComponent(relative(root, entry))}`);

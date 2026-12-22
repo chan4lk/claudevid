@@ -34,6 +34,9 @@ function numberFlag(argv: string[], flag: string, fallback: number, max: number)
 export function parseCheckMotionArgs(argv: string[]): CheckMotionArgs {
   const videoPath = argv[0];
   if (!videoPath || videoPath.startsWith("--")) throw new ArgError("check-motion requires a video file path");
+  for (let i = 1; i < argv.length; i += 2) {
+    if (argv[i] !== "--max-frozen" && argv[i] !== "--min-hold") throw new ArgError(`check-motion does not know "${argv[i]}"`);
+  }
   return {
     videoPath,
     maxFrozenPercent: numberFlag(argv, "--max-frozen", 10, 100),

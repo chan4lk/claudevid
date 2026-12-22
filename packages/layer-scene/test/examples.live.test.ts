@@ -178,6 +178,18 @@ describe.skipIf(!hasChrome)("example scenes", () => {
     60_000,
   );
 
+  const badWords = [["tokens", "hello"], ["tokens", ["a", " ", "c"]], ["tokens", ["a", 2, "c"]], ["tokens", ["a", "b"]],
+    ["output", "x"], ["output", []], ["output", ["a", null]], ["output", ["a", "b", "c", "d", "e"]]] as const;
+  it.each(examples.flatMap((name) => badWords.map(([param, value]) => [name, param, value] as const)))(
+    "%s refuses %s %j",
+    async (name, param, value) => {
+      const layer = load(name);
+      const bad = { ...layer, params: { ...layer.params, weights: undefined, [param]: value } };
+      await expect(openScenePage(browser, bad)).rejects.toThrow(new RegExp(`params\\.${param} must`));
+    },
+    60_000,
+  );
+
   it.each([0, 1.5, "24"])("the realistic example refuses %j samples", async (samples) => {
     const layer = load("attention-realistic.json");
     const bad = { ...layer, params: { ...layer.params, samples } };

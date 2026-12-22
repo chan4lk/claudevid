@@ -4,7 +4,7 @@
 <script type="module">
 // Metaphor: the model is an oven. Token = cook in an apron. Cache slot = labelled jar: label = key, syrup = value.
 // Query = ribbons from the asking token to every label. Attention = each jar pours by its weight. The blend becomes the next token.
-import { checkWeights, clamp, lerp, smooth, spring } from "claudevid/motion";
+import { checkWeights, checkWords, clamp, lerp, smooth, spring } from "claudevid/motion";
 import {
   SET, between, blend, burst, camera, caption, captionBand, castMember, counter, dim, fitText, follow, foreground, glow, hand, jar,
   jarPose, kitchen, layer, lookAt, oven, perforation, pose, pot, pour, puffs, queryRibbon, rail, shelf, sign, stage,
@@ -21,8 +21,8 @@ const labels = {
   blend: "{value|Values} blend by weight", decode: "Decode: one at a time", ...params.labels,
 };
 labels.attention = labels.attention.replace("{token}", () => tokens[tokens.length - 1]);
-if (tokens.length < 3 || tokens.length > 8) throw new Error(`params.tokens needs 3 to 8 tokens, got ${tokens.length}`);
-if (output.length < 1) throw new Error("params.output needs at least one token");
+checkWords("tokens", tokens, 3, 8);
+checkWords("output", output, 1, 4);
 checkWeights(weights, tokens.length);
 
 // ---------- timeline ----------
