@@ -41,7 +41,6 @@ const CSP = [
 
 const IMPORT_MAP = JSON.stringify({
   imports: {
-    "claudevid/": "/@claudevid/",
     "claudevid/motion": "/@claudevid/motion.js",
     "claudevid/stage3d": "/@claudevid/stage3d.js",
     "claudevid/cartoon": "/@claudevid/cartoon.js",
@@ -239,7 +238,8 @@ export async function openScenePage(
       if (request.failure()?.errorText === "csp") refused.push(`blocked ${request.url()} by the scene's security policy`);
     });
     const checkPage = () => {
-      const problem = thrown[0] ?? refused[0];
+      // Three.js reports a shader that does not compile only through console.error.
+      const problem = thrown[0] ?? refused[0] ?? logged[0];
       if (problem) throw new SceneError(layer.src, problem);
     };
     try {
@@ -267,7 +267,7 @@ export async function openScenePage(
       );
     } catch (err) {
       checkPage();
-      throw new SceneError(layer.src, logged[0] ?? `window.scene never became ready (${firstLine(err)})`);
+      throw new SceneError(layer.src, `window.scene never became ready (${firstLine(err)})`);
     }
     checkPage();
     if (!(duration > 0)) throw new SceneError(layer.src, "window.scene.duration must be a positive number of seconds");

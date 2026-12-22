@@ -105,7 +105,7 @@ or `Math.random()`. `ready` is an optional promise for fonts and textures. Read
 `window.sceneInput.params` and `window.sceneInput.cues` for the layer's values.
 
 **Limits.** The page reaches only files in its own folder, never the network, so keep fonts and
-images beside it. `src` must sit under the spec's folder. An error in the page stops the render and
+images beside it. `src` must sit under the spec's folder. An error in the page, or a `console.error`, stops the render and
 names the page.
 
 **What makes it good.** Use 60 fps and `blur: 2` (`blur: 1` for the

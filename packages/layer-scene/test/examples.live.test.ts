@@ -85,6 +85,18 @@ describe.skipIf(!hasChrome)("example scenes", () => {
     for (const shot of variants) expect(shot.equals(usual)).toBe(false);
   }, 60_000);
 
+  it.each(examples.flatMap((name) => [3, 4, 6, 8].map((count) => [name, count] as const)))(
+    "%s needs no weights for %i tokens",
+    async (name, count) => {
+      const layer = load(name);
+      const tokens = Array.from({ length: count }, (_, i) => `$&${i}`);
+      const page = await openScenePage(browser, { ...layer, params: { tokens } });
+      await page.capture(12);
+      await page.close();
+    },
+    60_000,
+  );
+
   const badWeights = [[0.5, 0.5], [1.2, -0.1, -0.1, 0, 0], [0.5, 0.5, 0.5, 0, 0], ["1", 0, 0, 0, 0]];
   it.each(examples.flatMap((name) => badWeights.map((weights) => [name, weights] as const)))(
     "%s refuses weights %j",

@@ -98,7 +98,7 @@ const moveCamera = cameraPath(studio, shots);
 
 const captions = rollingCaption(studio, [
   { from: 0.5, to: at.prefill - 0.3, text: labels.intro }, { from: at.prefill, to: at.prefill + 2.6, text: labels.prefill },
-  { from: at.attention, to: at.blend - 0.2, text: labels.attention.replace("{token}", tokens[last]) }, { from: at.blend, to: at.decode - 0.3, text: labels.blend }, 
+  { from: at.attention, to: at.blend - 0.2, text: labels.attention.replace("{token}", () => tokens[last]) }, { from: at.blend, to: at.decode - 0.3, text: labels.blend }, 
   { from: firstLanding - 1.3, to: firstLanding + 0.1, text: labels.decode }, // gone before the camera swings up, which would drag the tray behind it
 ]);
 

@@ -26,6 +26,7 @@ class SceneSource {
   private readonly queues: Promise<unknown>[];
   private readonly pages: Promise<ScenePage>[];
   private readonly mix: Canvas;
+  private oldest = 0;
 
   constructor(
     browser: Promise<Browser>,
@@ -51,9 +52,11 @@ class SceneSource {
     let shot = this.shots.get(index);
     if (!shot) {
       const slot = index % this.pages.length;
-      shot = this.queues[slot]!.then(async () =>
-        (await this.pages[slot]!).capture(subFrameTime(index, this.blur, this.fps)),
-      );
+      shot = this.queues[slot]!.then(async () => {
+        const page = await this.pages[slot]!;
+        // A jump ahead, as in a contact sheet, leaves read-ahead behind that nobody waits for.
+        return index < this.oldest ? Buffer.alloc(0) : page.capture(subFrameTime(index, this.blur, this.fps));
+      });
       this.queues[slot] = shot.catch(() => {});
       this.shots.set(index, shot);
     }
@@ -62,6 +65,7 @@ class SceneSource {
 
   async frame(localFrame: number): Promise<Canvas> {
     const first = localFrame * this.blur;
+    this.oldest = first;
     for (const index of this.shots.keys()) if (index < first) this.shots.delete(index);
     const last = Math.min(this.total, first + this.blur + AHEAD);
     for (let index = first; index < last; index++) this.shot(index);
