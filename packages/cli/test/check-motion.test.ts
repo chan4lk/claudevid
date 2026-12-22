@@ -1,0 +1,49 @@
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, afterEach, describe, expect, it } from "vitest";
+import { parseCheckMotionArgs, parseMotionLog, runCheckMotionFromCli } from "../src/commands/check-motion.js";
+
+const HEAD = "  Duration: 00:00:20.00, start: 0.000000\n";
+
+describe("parseMotionLog", () => {
+  it.each([
+    ["no holds", "", 0, 0],
+    ["two holds", "freeze_start: 1\nfreeze_duration: 4\nfreeze_end: 5\nfreeze_start: 8\nfreeze_duration: 6\n", 10, 6],
+    ["a hold open at the end", "freeze_start: 15\n", 5, 5],
+  ])("adds up %s", (_name, log, frozen, longest) => {
+    const report = parseMotionLog(HEAD + log);
+    expect([report.frozenSeconds, report.longestHoldSeconds]).toEqual([frozen, longest]);
+  });
+  it("refuses a log without a duration", () => {
+    expect(() => parseMotionLog("")).toThrow(/no duration/);
+  });
+});
+
+describe("parseCheckMotionArgs", () => {
+  it.each([[[]], [["--max-frozen", "5"]], [["a.mp4", "--max-frozen", "x"]], [["a.mp4", "--max-frozen", "101"]]])(
+    "rejects %j",
+    (argv) => expect(() => parseCheckMotionArgs(argv)).toThrow(),
+  );
+});
+
+describe.skipIf(spawnSync("ffmpeg", ["-version"]).status !== 0)("check-motion on real clips (AC9)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "check-motion-"));
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  afterEach(() => {
+    process.exitCode = undefined;
+  });
+  it.each([
+    ["frozen", "color=c=red:s=64x64:r=10:d=3", 1],
+    ["moving", "testsrc2=s=64x64:r=10:d=3", 0],
+  ])("%s", async (name, source, exit) => {
+    const file = join(dir, `${name}.mp4`);
+    execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", source, "-pix_fmt", "yuv420p", file]);
+    await runCheckMotionFromCli([file]);
+    expect(process.exitCode).toBe(exit);
+  });
+  it("fails on a missing file", async () => {
+    await expect(runCheckMotionFromCli([join(dir, "none.mp4")])).rejects.toThrow(/could not read/);
+  });
+});

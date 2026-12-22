@@ -1,0 +1,100 @@
+// `claudevid check-motion <video>`: how much of a finished video stands still, measured with FFmpeg's
+// freezedetect. Reads the file only.
+import { spawn } from "node:child_process";
+
+import { ArgError, findFlagValue } from "../args.js";
+
+const NOISE = "-60dB";
+
+export interface CheckMotionArgs {
+  videoPath: string;
+  maxFrozenPercent: number;
+  minHoldSeconds: number;
+}
+
+export interface MotionReport {
+  durationSeconds: number;
+  frozenSeconds: number;
+  frozenPercent: number;
+  longestHoldSeconds: number;
+  longestHoldAt: number;
+}
+
+function numberFlag(argv: string[], flag: string, fallback: number, max: number): number {
+  const raw = findFlagValue(argv, flag);
+  if (raw === undefined) return fallback;
+  const value = Number(raw);
+  if (raw.trim() === "" || !(value >= 0 && value <= max)) {
+    throw new ArgError(`${flag} must be a number from 0 to ${max}, got "${raw}"`);
+  }
+  return value;
+}
+
+export function parseCheckMotionArgs(argv: string[]): CheckMotionArgs {
+  const videoPath = argv[0];
+  if (!videoPath || videoPath.startsWith("--")) throw new ArgError("check-motion requires a video file path");
+  return {
+    videoPath,
+    maxFrozenPercent: numberFlag(argv, "--max-frozen", 10, 100),
+    minHoldSeconds: numberFlag(argv, "--min-hold", 0.5, 3600),
+  };
+}
+
+/** Reads FFmpeg's log. A hold still open at the end of the file has a start but no reported duration. */
+export function parseMotionLog(log: string): MotionReport {
+  const clock = /Duration: (\d+):(\d+):([\d.]+)/.exec(log);
+  if (!clock) throw new Error("FFmpeg reported no duration for this file");
+  const durationSeconds = Number(clock[1]) * 3600 + Number(clock[2]) * 60 + Number(clock[3]);
+
+  const holds: { at: number; seconds: number }[] = [];
+  let openAt: number | undefined;
+  for (const [, key, value] of log.matchAll(/freeze_(start|duration): (-?[\d.]+)/g)) {
+    if (key === "start") openAt = Math.max(0, Number(value));
+    else {
+      holds.push({ at: openAt ?? 0, seconds: Number(value) });
+      openAt = undefined;
+    }
+  }
+  if (openAt !== undefined) holds.push({ at: openAt, seconds: Math.max(0, durationSeconds - openAt) });
+
+  const frozenSeconds = Math.min(durationSeconds, holds.reduce((sum, hold) => sum + hold.seconds, 0));
+  const longest = holds.reduce((a, b) => (b.seconds > a.seconds ? b : a), { at: 0, seconds: 0 });
+  return {
+    durationSeconds,
+    frozenSeconds,
+    frozenPercent: durationSeconds > 0 ? (100 * frozenSeconds) / durationSeconds : 0,
+    longestHoldSeconds: longest.seconds,
+    longestHoldAt: longest.at,
+  };
+}
+
+function runFreezeDetect(args: CheckMotionArgs): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const filter = `freezedetect=n=${NOISE}:d=${args.minHoldSeconds}`;
+    const child = spawn(
+      "ffmpeg",
+      ["-nostdin", "-hide_banner", "-nostats", "-i", args.videoPath, "-map", "0:v:0", "-vf", filter, "-f", "null", "-"],
+      { stdio: ["ignore", "ignore", "pipe"] },
+    );
+    let log = "";
+    child.stderr.on("data", (chunk) => (log += chunk));
+    child.once("error", reject);
+    child.once("close", (code) =>
+      code === 0 ? resolve(log) : reject(new Error(`ffmpeg could not read "${args.videoPath}": ${log.trim().split("\n").at(-1)}`)),
+    );
+  });
+}
+
+export async function runCheckMotionFromCli(argv: string[]): Promise<void> {
+  const args = parseCheckMotionArgs(argv);
+  const report = parseMotionLog(await runFreezeDetect(args));
+  const ok = report.frozenPercent <= args.maxFrozenPercent;
+  const longest = report.longestHoldSeconds
+    ? `, longest hold ${report.longestHoldSeconds.toFixed(1)}s at ${report.longestHoldAt.toFixed(1)}s`
+    : "";
+  console.log(
+    `${ok ? "ok" : "too still"}: frozen ${report.frozenSeconds.toFixed(1)}s of ${report.durationSeconds.toFixed(1)}s ` +
+      `(${report.frozenPercent.toFixed(1)}%, limit ${args.maxFrozenPercent}%)${longest}`,
+  );
+  process.exitCode = ok ? 0 : 1;
+}

@@ -22,7 +22,7 @@ Each task commits only its own files, by exact path. Tests run with `npx pnpm@10
   - Depends: `T1`
   - Kind: frontend
   - Context: 58000
-- [ ] `T3` — `check-motion` command (AC9)
+- [x] `T3` — `check-motion` command (AC9)
   - Files: `packages/cli/src/commands/check-motion.ts`, `packages/cli/test/check-motion.test.ts`, `packages/cli/src/cli.ts`
   - Depends: `T1`
   - Kind: backend
