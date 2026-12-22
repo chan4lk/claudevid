@@ -1,6 +1,6 @@
 {
   "change": "014-scene-layer",
-  "phase": "build",
+  "phase": "verify",
   "branch": "",
   "size": "architectural",
   "phases": {
@@ -8,6 +8,7 @@
     "spec": {"status":"done","at":"2026-12-22T06:17:28Z"},
     "design": {"status":"done","at":"2026-12-22T06:17:28Z"},
     "tasks": {"status":"done","at":"2026-12-22T06:17:28Z"},
-    "build": {"status":"in-progress","at":"2026-12-22T06:23:58Z"}
+    "build": {"status":"in-progress","at":"2026-12-22T06:23:58Z"},
+    "verify": {"status":"failed","at":"2026-12-22T07:21:40Z","verdict":"FAIL"}
   }
 }

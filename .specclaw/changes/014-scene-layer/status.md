@@ -13,7 +13,7 @@
 | Design | ✅ Done |  |
 | Tasks | ✅ Done |  |
 | Build | 🔨 In-progress |  |
-| Verify | pending |  |
+| Verify | ❌ Failed | FAIL |
 
 ## Task Progress
 
