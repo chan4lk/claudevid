@@ -189,7 +189,7 @@ export function createRenderer(width: number, height: number, opts: CreateRender
           } else {
             ctx.translate(layer.x, layer.y);
           }
-          paint(layer.layer, layer, frame, ctx);
+          await paint(layer.layer, layer, frame, ctx);
           ctx.restore();
           break;
         }
@@ -211,7 +211,11 @@ export function createRenderer(width: number, height: number, opts: CreateRender
       // A layer with a resolved `PropertyBag` genuinely differs frame-to-frame — the
       // hold-frame fast path (002 FR11) would otherwise reuse a stale animated frame, exactly
       // the bug 002's own spec.md flagged as change 003's job to fix (FR16).
-      const anyMotion = motion ? active.some((l) => motion.resolve(l.layerKey, frame) !== undefined) : false;
+      // A registered painter receives `frame` and may draw something new on each one (a browser
+      // scene, a caption highlight, a code reveal), so its layers never qualify either.
+      const anyMotion = active.some(
+        (l) => getPainter(l.layer.type) !== undefined || motion?.resolve(l.layerKey, frame) !== undefined,
+      );
       const keySignature = active
         .map((l) => l.layerKey)
         .sort()

@@ -36,6 +36,7 @@ const TYPED_PACKAGES = [
   "audio",
   "layer-code",
   "layer-captions",
+  "layer-scene",
 ];
 
 const PKG_VERSION = "0.1.0";

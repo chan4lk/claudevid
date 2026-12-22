@@ -17,7 +17,8 @@
 import { realpathSync, statSync } from "node:fs";
 import { isAbsolute, resolve as resolvePath, sep } from "node:path";
 
-import type { Diagnostic, ParseResult, Scene, VideoSpec } from "@claudevid/core";
+import type { Diagnostic, Layer, ParseResult, Scene, VideoSpec } from "@claudevid/core";
+import { isSceneLayer } from "@claudevid/layer-scene";
 
 /** Minimal shape this module needs from `fs.statSync` — real `fs.Stats` satisfies it structurally. */
 export type StatFn = (path: string) => { isFile(): boolean };
@@ -50,18 +51,18 @@ function isContained(realPath: string, root: string): boolean {
   return realPath === root || realPath.startsWith(rootWithSep);
 }
 
-function resolveOneAudioPath(
-  scene: Scene,
-  index: number,
+function resolveOnePath(
+  kind: "audio" | "scene",
+  src: string,
+  pointer: string,
   rootDisplay: string,
   rootReal: string,
   statFn: StatFn,
   realpathFn: RealpathFn,
   specDir: string,
 ): { ok: true; src: string } | { ok: false; diagnostic: Diagnostic } {
-  const src = scene.audio!.src;
-  const pointer = `/scenes/${index}/audio/src`;
-  const suggestion = `move the file under ${rootDisplay} or pass --audio-root <dir>`;
+  const suggestion =
+    `move the file under ${rootDisplay}` + (kind === "audio" ? " or pass --audio-root <dir>" : "");
 
   const candidatePath = isAbsolute(src) ? src : resolvePath(specDir, src);
 
@@ -71,14 +72,14 @@ function resolveOneAudioPath(
   } catch {
     return {
       ok: false,
-      diagnostic: { path: pointer, message: `audio file not found: "${candidatePath}"`, suggestion },
+      diagnostic: { path: pointer, message: `${kind} file not found: "${candidatePath}"`, suggestion },
     };
   }
 
   if (!statFn(realPath).isFile()) {
     return {
       ok: false,
-      diagnostic: { path: pointer, message: `audio file is not a regular file: "${realPath}"`, suggestion },
+      diagnostic: { path: pointer, message: `${kind} file is not a regular file: "${realPath}"`, suggestion },
     };
   }
 
@@ -87,13 +88,31 @@ function resolveOneAudioPath(
       ok: false,
       diagnostic: {
         path: pointer,
-        message: `audio file is outside the allowed root (${rootDisplay}): "${realPath}"`,
+        message: `${kind} file is outside the allowed root (${rootDisplay}): "${realPath}"`,
         suggestion,
       },
     };
   }
 
   return { ok: true, src: realPath };
+}
+
+/** Resolves the `src` of every `scene` layer, groups included, against the spec's own directory.
+ * `--audio-root` does not apply: scene pages are code, not recordings. */
+function resolveSceneLayerPaths(
+  layers: Layer[],
+  pointer: string,
+  resolve: (src: string, pointer: string) => string,
+): Layer[] {
+  return layers.map((layer, index) => {
+    const at = `${pointer}/${index}`;
+    if (layer.type === "group") {
+      return { ...layer, children: resolveSceneLayerPaths(layer.children, `${at}/children`, resolve) };
+    }
+    const candidate: unknown = layer;
+    if (!isSceneLayer(candidate)) return layer;
+    return { ...candidate, src: resolve(candidate.src, `${at}/src`) } as unknown as Layer;
+  });
 }
 
 /**
@@ -116,10 +135,21 @@ export function resolveSceneAudioPaths(
   const rootReal = realpathFn(rootDisplay);
 
   const diagnostics: Diagnostic[] = [];
-  const scenes: Scene[] = spec.scenes.map((scene, index) => {
+  const resolveLayerSrc = (src: string, pointer: string): string => {
+    const specReal = realpathFn(opts.specDir);
+    const result = resolveOnePath("scene", src, pointer, opts.specDir, specReal, statFn, realpathFn, opts.specDir);
+    if (result.ok) return result.src;
+    diagnostics.push(result.diagnostic);
+    return src;
+  };
+  const scenes: Scene[] = spec.scenes.map((original, index) => {
+    const layers = resolveSceneLayerPaths(original.layers, `/scenes/${index}/layers`, resolveLayerSrc);
+    const scene = { ...original, layers };
     if (!scene.audio) return scene;
 
-    const result = resolveOneAudioPath(scene, index, rootDisplay, rootReal, statFn, realpathFn, opts.specDir);
+    const pointer = `/scenes/${index}/audio/src`;
+    const { src } = scene.audio;
+    const result = resolveOnePath("audio", src, pointer, rootDisplay, rootReal, statFn, realpathFn, opts.specDir);
     if (!result.ok) {
       diagnostics.push(result.diagnostic);
       return scene;

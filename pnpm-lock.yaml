@@ -99,6 +99,9 @@ importers:
       '@claudevid/layer-code':
         specifier: workspace:*
         version: link:../layer-code
+      '@claudevid/layer-scene':
+        specifier: workspace:*
+        version: link:../layer-scene
       '@claudevid/motion':
         specifier: workspace:*
         version: link:../motion
@@ -123,9 +126,15 @@ importers:
       onnxruntime-node:
         specifier: ^1.19.0
         version: 1.29.0
+      playwright-core:
+        specifier: ^1.56.1
+        version: 1.66.1
       shiki:
         specifier: ^4.4.3
         version: 4.4.3
+      three:
+        specifier: ^0.180.0
+        version: 0.180.0
       zod:
         specifier: ^3.23.8
         version: 3.25.76
@@ -234,6 +243,40 @@ importers:
       shiki:
         specifier: ^4.4.3
         version: 4.4.3
+      zod:
+        specifier: ^3.23.8
+        version: 3.25.76
+    devDependencies:
+      '@types/node':
+        specifier: ^22.7.4
+        version: 22.20.1
+      tsup:
+        specifier: ^8.3.0
+        version: 8.5.1(postcss@8.5.28)(tsx@4.23.13)(typescript@5.9.3)
+      typescript:
+        specifier: ^5.6.2
+        version: 5.9.3
+      vitest:
+        specifier: ^2.1.1
+        version: 2.1.9(@types/node@22.20.1)
+
+  packages/layer-scene:
+    dependencies:
+      '@claudevid/core':
+        specifier: workspace:*
+        version: link:../core
+      '@claudevid/renderer-canvas':
+        specifier: workspace:*
+        version: link:../renderer-canvas
+      '@napi-rs/canvas':
+        specifier: ^1.0.8
+        version: 1.0.8
+      playwright-core:
+        specifier: ^1.56.1
+        version: 1.66.1
+      three:
+        specifier: ^0.180.0
+        version: 0.180.0
       zod:
         specifier: ^3.23.8
         version: 3.25.76
@@ -1686,6 +1729,11 @@ packages:
   platform@1.3.6:
     resolution: {integrity: sha512-fnWVljUchTro6RiCFvCXBbNhJc2NijN7oIQxbwsyL0buWJPG85v81ehlHI9fXrJsMNgTofEoWIQeClKpgxFLrg==}
 
+  playwright-core@1.66.1:
+    resolution: {integrity: sha512-lP5efAl+gYWinAxY57w9Nmrx84KG5xTxwNkMp+wygEFVXHLLjSIoVqRqW0DgJlLcTdr4qOKjyiyMb3tLHxJBAg==}
+    engines: {node: '>=20'}
+    hasBin: true
+
   postcss-load-config@6.0.1:
     resolution: {integrity: sha512-oPtTM4oerL+UXmx+93ytZVN82RrlY/wPUV8IeDxFrzIjXOLF1pN+EmKPLbubvKHT2HC20xXsCAH2Z+CKV6Oz/g==}
     engines: {node: '>= 18'}
@@ -1813,6 +1861,9 @@ packages:
 
   thenify@3.3.1:
     resolution: {integrity: sha512-RVZSIV5IG10Hk3enotrhvz0T9em6cyHBLkH/YAZuKqd8hRkKhSfCGIcP2KUY0EPxndzANBmNllzWPwak+bheSw==}
+
+  three@0.180.0:
+    resolution: {integrity: sha512-o+qycAMZrh+TsE01GqWUxUIKR1AL0S8pq7zDkYOQw8GqfX8b8VoCKYUoHbhiX5j+7hr8XsuHDVU6+gkQJQKg9w==}
 
   tinybench@2.9.0:
     resolution: {integrity: sha512-0+DUvqWMValLmha6lr4kD8iAMK1HzV0/aKnCtWb9v9641TnP/MFb7Pc2bxoxQjTXAErryXVgUOfv2YqNllqGeg==}
@@ -3013,6 +3064,8 @@ snapshots:
 
   platform@1.3.6: {}
 
+  playwright-core@1.66.1: {}
+
   postcss-load-config@6.0.1(postcss@8.5.28)(tsx@4.23.13):
     dependencies:
       lilconfig: 3.1.3
@@ -3202,6 +3255,8 @@ snapshots:
   thenify@3.3.1:
     dependencies:
       any-promise: 1.3.0
+
+  three@0.180.0: {}
 
   tinybench@2.9.0: {}
 

@@ -10,8 +10,8 @@ Each task commits only its own files, by exact path. Tests run with `npx pnpm@10
 
 ### Wave 1 — Engine
 
-- [ ] `T1` — Scene layer package, async painters, pipeline and path resolution (AC1–AC8, AC12)
-  - Files: `packages/layer-scene`, `packages/renderer-canvas/src/index.ts`, `packages/renderer-canvas/src/painters.ts`, `packages/cli/src/render-pipeline.ts`, `packages/cli/src/scene-audio-paths.ts`, `packages/cli/src/cli.ts`, `packages/cli/package.json`, `packages/cli/tsup.config.ts`
+- [x] `T1` — Scene layer package, async painters, pipeline and path resolution (AC1–AC8, AC12)
+  - Files: `packages/layer-scene`, `packages/cli/src/commands/preview.ts`, `packages/cli/src/index.ts`, `pnpm-lock.yaml`, `scripts/build-dist-package.mjs`, `packages/renderer-canvas/src/index.ts`, `packages/renderer-canvas/src/painters.ts`, `packages/cli/src/render-pipeline.ts`, `packages/cli/src/scene-audio-paths.ts`, `packages/cli/src/cli.ts`, `packages/cli/package.json`, `packages/cli/tsup.config.ts`
   - Kind: backend
   - Context: 58000
 
@@ -45,11 +45,11 @@ Each task commits only its own files, by exact path. Tests run with `npx pnpm@10
 
 - [ ] `T6` — `cartoon` kit and example (AC14)
   - Files: `packages/layer-scene/lib/cartoon.js`, `templates/scenes/attention-cartoon.html`
-  - Depends: `T5`
+  - Depends: `T1`
   - Kind: frontend
   - Context: 58000
 - [ ] `T7` — `realistic` kit and example (AC14)
   - Files: `packages/layer-scene/lib/realistic.js`, `templates/scenes/attention-realistic.html`
-  - Depends: `T5`
+  - Depends: `T1`
   - Kind: frontend
   - Context: 58000

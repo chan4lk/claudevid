@@ -17,6 +17,7 @@ import { dirname, join, resolve as resolvePath } from "node:path";
 import type { VideoSpec } from "@claudevid/core";
 import { parseSpec, compileTimeline } from "@claudevid/core";
 import { createRenderer, createFrameBuffer } from "@claudevid/renderer-canvas";
+import { prepareSceneLayers } from "@claudevid/layer-scene";
 import { createCanvas, ImageData } from "@napi-rs/canvas";
 
 import { ArgError, findFlagValue, hasFlag } from "../args.js";
@@ -114,6 +115,7 @@ export async function renderContactSheet(
 
   const renderer = createRendererFn(spec.width, spec.height);
   const frameBuffer = createFrameBufferFn(spec.width, spec.height);
+  const sceneLayers = prepareSceneLayers(timeline, spec.fps);
 
   try {
     for (let i = 0; i < frameCount; i++) {
@@ -132,6 +134,7 @@ export async function renderContactSheet(
     }
   } finally {
     renderer.dispose();
+    await sceneLayers.dispose();
   }
 
   const pngBytes = sheetCanvas.toBuffer("image/png");

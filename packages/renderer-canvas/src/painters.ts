@@ -10,7 +10,12 @@ import type { TimelineLayer } from "@claudevid/core";
  * whatever internal lookup it needs itself and casts `entry`/`timelineLayer.layer` on its own
  * side (design.md 004 "Data Model Changes" / Key Decision D3, D4).
  */
-export type PainterFn = (entry: unknown, timelineLayer: TimelineLayer, frame: number, ctx: SKRSContext2D) => void;
+export type PainterFn = (
+  entry: unknown,
+  timelineLayer: TimelineLayer,
+  frame: number,
+  ctx: SKRSContext2D,
+) => void | Promise<void>;
 
 const registry = new Map<string, PainterFn>();
 

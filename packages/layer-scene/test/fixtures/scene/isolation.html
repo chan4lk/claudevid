@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><script type="module">
+const tries = {
+  host: () => fetch("https://example.com/"),
+  file: () => fetch("file:///etc/hosts"),
+  parent: () => fetch("/..%2Foutside.txt").then((r) => { if (!r.ok) throw new Error(r.status); }),
+  socket: () => new Promise((ok, no) => { const s = new WebSocket("wss://example.com"); s.onopen = ok; s.onerror = s.onclose = no; }),
+  peer: async () => new RTCPeerConnection(),
+  frame: async () => { const f = document.createElement("iframe"); document.body.append(f); new f.contentWindow.RTCPeerConnection(); },
+  own: () => fetch("/moving.html").then((r) => { if (!r.ok) throw new Error(r.status); }),
+};
+const reached = [];
+for (const [name, go] of Object.entries(tries)) await go().then(() => reached.push(name), () => {});
+document.title = reached.join(",");
+if (document.title !== "own") throw new Error("reached: " + document.title);
+window.scene = { duration: 1, seek() {} };
+</script>

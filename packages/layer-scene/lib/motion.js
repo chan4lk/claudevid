@@ -1,0 +1,16 @@
+// Pure functions of time: every scene must give the same picture for the same t, in any order.
+export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+export const lerp = (a, b, p) => a + (b - a) * p;
+// Quintic smootherstep: zero velocity and acceleration at both ends.
+export const smooth = (t, start = 0, dur = 1) => { const p = clamp((t - start) / dur); return p * p * p * (p * (p * 6 - 15) + 10); };
+// Closed-form damped spring from 0 to 1. bounce 0 = critically damped.
+export function spring(t, start = 0, { dur = 0.7, bounce = 0.25 } = {}) {
+  const x = t - start; if (x <= 0) return 0;
+  const zeta = clamp(1 - bounce, 0.05, 1), w = (2 * Math.PI) / dur;
+  if (zeta >= 1) return 1 - Math.exp(-w * x) * (1 + w * x);
+  const wd = w * Math.sqrt(1 - zeta * zeta);
+  return 1 - Math.exp(-zeta * w * x) * (Math.cos(wd * x) + ((zeta * w) / wd) * Math.sin(wd * x));
+}
+export function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let r = Math.imul(s ^ (s >>> 15), 1 | s); r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r; return ((r ^ (r >>> 14)) >>> 0) / 4294967296; }; }
+// Slow idle drift so that nothing is ever fully still.
+export const drift = (t, seed = 0, amp = 1) => amp * (Math.sin(t * 0.9 + seed * 12.9) * 0.6 + Math.sin(t * 1.7 + seed * 7.3) * 0.4);

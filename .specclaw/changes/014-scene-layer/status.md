@@ -12,7 +12,7 @@
 | Spec | ✅ Done |  |
 | Design | ✅ Done |  |
 | Tasks | ✅ Done |  |
-| Build | pending |  |
+| Build | 🔨 In-progress |  |
 | Verify | pending |  |
 
 ## Task Progress

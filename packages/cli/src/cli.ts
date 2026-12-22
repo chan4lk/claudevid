@@ -5,6 +5,7 @@
 // silently fail to render (see each package's own `src/index.ts` header comment).
 import "@claudevid/layer-code";
 import "@claudevid/layer-captions";
+import "@claudevid/layer-scene";
 
 import { ArgError } from "./args.js";
 import { runInitFromCli } from "./commands/init.js";
