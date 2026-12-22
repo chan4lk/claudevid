@@ -31,3 +31,5 @@ out/
 dist-package/
 claudevid-*.tgz
 demo/
+# specclaw: per-change dispatch locks. Transient, never committed.
+.specclaw/changes/**/.lock/
