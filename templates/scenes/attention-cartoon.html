@@ -4,7 +4,7 @@
 <script type="module">
 // Metaphor: the model is an oven. Token = cook in an apron. Cache slot = labelled jar: label = key, syrup = value.
 // Query = ribbons from the asking token to every label. Attention = each jar pours by its weight. The blend becomes the next token.
-import { checkWeights, checkWords, clamp, lerp, smooth, spring } from "claudevid/motion";
+import { promptInput, clamp, lerp, smooth, spring } from "claudevid/motion";
 import {
   SET, between, blend, burst, camera, caption, captionBand, castMember, counter, dim, fitText, follow, foreground, glow, hand, jar,
   jarPose, kitchen, layer, lookAt, oven, perforation, pose, pot, pour, puffs, queryRibbon, rail, shelf, sign, stage,
@@ -12,24 +12,20 @@ import {
 } from "claudevid/cartoon";
 
 // ---------- input ----------
-const { params = {}, cues = {} } = window.sceneInput ?? {};
-const tokens = params.tokens ?? ["The", "cat", "sat", "on", "the"], output = params.output ?? ["mat", "."];
-const weights = params.weights ?? (tokens.length === 5 ? [0.05, 0.3, 0.3, 0.25, 0.1] : tokens.map(() => 1 / tokens.length));
-const labels = {
-  model: "MODEL", cache: "KV cache", weights: "example weights",
-  tokens: "Words become tokens", prefill: "Prefill: all at once", attention: "{query|Query} checks every {key|key}",
-  blend: "{value|Values} blend by weight", decode: "Decode: one at a time", ...params.labels,
-};
-labels.attention = labels.attention.replace("{token}", () => tokens[tokens.length - 1]);
-checkWords("tokens", tokens, 3, 8);
-checkWords("output", output, 1, 4);
-checkWeights(weights, tokens.length);
+const LENGTHS = [3.2, 6, 2.5, 2.4]; // of the beats before each cue, as staged below
+const { tokens, output, weights, labels, cues, fontFamily } = promptInput(window.sceneInput, {
+  labels: {
+    model: "MODEL", cache: "KV cache", weights: "example weights",
+    tokens: "Words become tokens", prefill: "Prefill: all at once", attention: "{query|Query} checks every {key|key}",
+    blend: "{value|Values} blend by weight", decode: "Decode: one at a time",
+  },
+  beats: ["prefill", "attention", "blend", "decode"].map((name, i) => [name, LENGTHS[i], 0.1]),
+});
 
 // ---------- timeline ----------
 // Everything staged is written in story time, where the beats start at P, A, B and C. The cues move them on the wall clock.
-const LENGTHS = [3.2, 6, 2.5, 2.4], [P, A, B, C] = LENGTHS.map((_, i) => LENGTHS.slice(0, i + 1).reduce((a, b) => a + b));
-const CUES = [0, cues.prefill ?? P, cues.attention ?? A, cues.blend ?? B, cues.decode ?? C];
-if (CUES.some((c, i) => i && c <= CUES[i - 1])) throw new Error("cues must be in order: 0 < prefill < attention < blend < decode");
+const [P, A, B, C] = LENGTHS.map((_, i) => LENGTHS.slice(0, i + 1).reduce((a, b) => a + b));
+const CUES = [0, cues.prefill, cues.attention, cues.blend, cues.decode];
 const STEP = 5.4; // one decode step: birth, bake, jar, query, pour
 const born = (k) => C + STEP * k, END = born(output.length - 1) + 2.8;
 
@@ -135,7 +131,7 @@ function jarState(i, T) {
 
 // ---------- drawing ----------
 await Promise.all([...document.fonts].map((face) => face.load())); // canvas text does not wait for a page font by itself
-const g = stage(document.querySelector("canvas"), params.fontFamily);
+const g = stage(document.querySelector("canvas"), fontFamily);
 
 function drawShelf(T, t, focus) {
   const taps = columns.map((_, i) => most(READS, (r) => (i < r.w.length ? between(T, r.j - 0.1, r.je, 0.12, 0.2) : 0)));

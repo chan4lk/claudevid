@@ -158,6 +158,18 @@ describe.skipIf(!hasChrome)("example scenes", () => {
     expect(unseen).toEqual(page === "attention-realistic.html" ? ["blend"] : []); // it has one caption for both beats
   }, 60_000);
 
+  it.each(pages)("%s places a missing cue after the one before it (AC16)", async (page) => {
+    const usual = load("attention-3d.json");
+    for (const cues of [{ attention: 12 }, { blend: 20 }, { prefill: 9 }, { decode: 25 }, {}] as Record<string, number>[]) {
+      const opened = await openScenePage(browser, { ...usual, src: root + page, cues });
+      await opened.capture(13);
+      await opened.close();
+    }
+    await expect(openScenePage(browser, { ...usual, src: root + page, cues: { prefill: 9, attention: 6 } })).rejects.toThrow(
+      /cues\.attention is 6 s, but must be at least/,
+    );
+  }, 60_000);
+
   it.each(["*", "a*b", "**", "$&"])("the realistic caption shows the token %j as it is", async (token) => {
     const layer = load("attention-realistic.json");
     const page = await openScenePage(browser, { ...layer, params: { tokens: ["a", "b", token] } });
@@ -178,7 +190,7 @@ describe.skipIf(!hasChrome)("example scenes", () => {
     60_000,
   );
 
-  const badWords = [["tokens", "hello"], ["tokens", ["a", " ", "c"]], ["tokens", ["a", 2, "c"]], ["tokens", ["a", "b"]],
+  const badWords = [["tokens", "hello"], ["tokens", "hi there"], ["tokens", 5], ["tokens", ["a", " ", "c"]], ["tokens", ["a", 2, "c"]], ["tokens", ["a", "b"]],
     ["output", "x"], ["output", []], ["output", ["a", null]], ["output", ["a", "b", "c", "d", "e"]]] as const;
   it.each(examples.flatMap((name) => badWords.map(([param, value]) => [name, param, value] as const)))(
     "%s refuses %s %j",

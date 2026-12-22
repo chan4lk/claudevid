@@ -16,32 +16,28 @@
 <script type="module">
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { checkWeights, checkWords, clamp, drift, lerp, rng, smooth, spring } from "claudevid/motion";
+import { promptInput, clamp, drift, lerp, rng, smooth, spring } from "claudevid/motion";
 import {
   SINHALA_FONTS, accumulate, beam, box, cameraTrack, cylinder, dust, filmGrade, glow, labelCard, labelTexture, lathe,
   layeredVial, materials, mesh, odometer, roomLight, surface, weightedBeads, worldUV,
 } from "claudevid/realistic";
 
 /* ---------- input ---------- */
-const { params = {}, cues = {} } = window.sceneInput ?? {};
-const tokens = params.tokens ?? ["The", "cat", "sat", "on", "the"];
-const output = params.output ?? ["mat", "."];
-const weights = params.weights ?? (tokens.length === 5 ? [0.05, 0.3, 0.3, 0.25, 0.1] : tokens.map(() => 1 / tokens.length));
-// *Stars* mark the accent colour. {token} is the last prompt word.
-const labels = {
-  tokens: "Words become *tokens*",
-  prefill: "*Prefill:* all at once",
-  attention: "*Attention:* “{token}” looks back",
-  decode: "*Decode:* one at a time",
-  cache: "KV cache",
-  model: "MODEL",
-  weights: "example weights",
-  q: "Q", k: "K", v: "V",
-  ...params.labels,
-};
-checkWords("tokens", tokens, 3, 8);
-checkWords("output", output, 1, 4);
-checkWeights(weights, tokens.length);
+const { params = {} } = window.sceneInput ?? {};
+// *Stars* mark the accent colour.
+const { tokens, output, weights, labels, marked, say, cues } = promptInput(window.sceneInput, {
+  labels: {
+    tokens: "Words become *tokens*",
+    prefill: "*Prefill:* all at once",
+    attention: "*Attention:* “{token}” looks back",
+    decode: "*Decode:* one at a time",
+    cache: "KV cache",
+    model: "MODEL",
+    weights: "example weights",
+    q: "Q", k: "K", v: "V",
+  },
+  beats: [["prefill", 5.1, 0.1], ["attention", 4.5, 0.1], ["blend", 3.4, 0.1], ["decode", 3.4, 0.1]],
+});
 const total = weights.reduce((a, w) => a + w, 0);
 
 await Promise.all([...document.fonts].map((face) => face.load())); // cards are drawn once, so a page font must be there first
@@ -51,10 +47,7 @@ const SPOKEN = family('"Hoefler Text", Baskerville, Georgia');
 
 /* ---------- timing ---------- */
 const BEATS = ["start", "prefill", "attention", "blend", "decode"], USUAL = [0, 5.1, 9.6, 13, 16.4];
-const CUE = { prefill: 5.1, attention: 9.6, blend: 13, decode: 16.4, ...cues, start: 0 };
-BEATS.slice(1).forEach((name, i) => {
-  if (!(CUE[name] > CUE[BEATS[i]])) throw new Error(`cues.${name} must come after ${i ? `cues.${BEATS[i]}` : "0"}`);
-});
+const CUE = { start: 0, ...cues };
 // A beat shorter than usual plays its steps closer together; a longer one holds at its end.
 const pace = (i) => (i === 4 ? 1 : Math.min(1, (CUE[BEATS[i + 1]] - CUE[BEATS[i]]) / (USUAL[i + 1] - USUAL[i])));
 const PACE = BEATS.map((_, i) => pace(i));
@@ -397,7 +390,7 @@ function text(label, start, end, room) {
   e.style.fontFamily = SPOKEN;
   label.split("*").forEach((part, i) => {
     const run = document.createElement(i % 2 ? "b" : "span");
-    run.textContent = part.replace("{token}", () => tokens.at(-1)); // after the split: a word may hold a star
+    run.textContent = say(part);
     e.append(run);
   });
   overlay.append(e);
@@ -415,12 +408,12 @@ fitWidth(cache.firstElementChild, 440);
 const count = odometer(document.getElementById("count"), LANES);
 const room = 1920 - 2 * 112 - 60 - cache.offsetWidth;
 const captions = [
-  text(labels.tokens, at("start", 0.5), at("prefill", -0.4), 1696),
-  text(labels.prefill, at("prefill"), at("attention", -0.2), room),
-  text(labels.attention, at("attention", 0.3), at("decode", -0.3), 1696),
-  text(labels.decode, at("decode", 0.1), Infinity, room),
+  text(marked.tokens, at("start", 0.5), at("prefill", -0.4), 1696),
+  text(marked.prefill, at("prefill"), at("attention", -0.2), room),
+  text(marked.attention, at("attention", 0.3), at("decode", -0.3), 1696),
+  text(marked.decode, at("decode", 0.1), Infinity, room),
 ];
-const { e: note } = text(labels.weights, 0, 0, 1200);
+const { e: note } = text(marked.weights, 0, 0, 1200);
 note.id = "note";
 
 function overlayAt(t) {
