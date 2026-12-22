@@ -14,6 +14,7 @@
 | Tasks | ✅ Done |  |
 | Build | 🔨 In-progress |  |
 | Verify | ✅ Passed | PASS |
+| PR | ✅ Raised | https://github.com/chan4lk/claudevid/pull/13 |
 
 ## Task Progress
 
