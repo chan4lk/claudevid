@@ -1,24 +1,26 @@
-# Verification evidence for 014-scene-layer (HEAD cd81090, 2026-12-22)
+# Verification evidence for 014-scene-layer (code HEAD 28ca803, 2026-12-22)
 
-- `npx pnpm@10 -r --if-present run build` exit 0; `lint` exit 0; `test` exit 0: 680 passed, 1 skipped
+- `npx pnpm@10 -r --if-present run build` exit 0; `lint` exit 0; `test` exit 0: 728 passed, 1 skipped
   (core 58, encoder-ffmpeg 34, motion 38, renderer-canvas 50, audio 122 + 1 skipped, bench 8, layer-captions 17,
-  motion-preview 8, layer-code 140, layer-scene 55, claude 21, cli 129). The Chrome and FFmpeg tests ran; none was skipped.
-- `specclaw-review verdict`: CLEAN, 6 rounds, final pass at cd81090, 0 blockers, 0 majors, 2 minors in `follow-ups.md`.
+  motion-preview 8, layer-code 140, layer-scene 89, claude 24, cli 140). The Chrome and FFmpeg tests ran; the skipped
+  test is a voice-model test in `audio`.
+- `specclaw-review verdict`: CLEAN, 11 rounds, final pass at 28ca803, 0 blockers, 0 majors, 1 open minor in `follow-ups.md`.
 - `specclaw-quality-scan . --gate`: exit 0.
-- `specclaw-preset-check .`: exit 1. `main` fails too, with 112 violations; this branch has 113 (one comment line added
-  in `scripts/build-dist-package.mjs`).
-- `specclaw-verify size`: exit 1, over the 400-line cap (3341 lines when first counted), no waiver recorded.
-- Packaging: `claudevid-0.1.0.tgz` installed with `npm install` in an empty folder, examples copied from
-  `node_modules/claudevid/templates/scenes`, each rendered with `npx claudevid render` at 1920x1080, 60 fps, 24 s:
+- `specclaw-preset-check .`: exit 1. `main` fails too (112 violations when compared at cd81090, against 113 on this branch).
+- `specclaw-verify size`: exit 1, 3454 production lines against the 400-line cap, no waiver recorded.
+- Packaging: `claudevid-0.1.0.tgz` built at dbbe84f and installed with `npm install` in an empty folder, examples copied
+  from `node_modules/claudevid/templates/scenes`, each rendered with `npx claudevid render` at 1920x1080, 60 fps:
 
-  | Example | Layer blur | Wall time | `check-motion` (0.5 s holds, -60 dB) |
-  |---|---|---|---|
-  | attention-3d | 2 | 66.5 s (2.8x real time) | 0.0 s frozen |
-  | attention-cartoon | 2 | 45.6 s | 0.0 s frozen |
-  | attention-realistic | 1 (own shutter) | 157.6 s | 0.0 s frozen |
+  | Example | Layer blur | Wall time | `check-motion` (0.5 s holds, -60 dB) | ffprobe range, matrix, transfer, primaries |
+  |---|---|---|---|---|
+  | attention-3d, 24 s | 2 | 67.6 s (2.8x real time) | 0.0 s frozen, exit 0 | tv, bt709, bt709, bt709 |
+  | attention-3d with Sinhala tokens, labels, other weights and cues, 25 s | 2 | 69.2 s | 0.0 s frozen, exit 0 | same |
+  | attention-cartoon, 24 s | 2 | 48.4 s | 0.0 s frozen, exit 0 | same |
+  | attention-realistic, 24 s | 1 (own shutter) | 157.9 s | 0.0 s frozen, exit 0 | same |
 
-  No headless Chrome process was left afterwards.
-- Sinhala: the 3D example with five Sinhala tokens, Sinhala labels, other weights and cues moved by 1 s rendered to a
-  25 s MP4 with 0.0 s frozen (before the review fixes). Frames of it, and stills of the realistic and cartoon kits
-  with Sinhala tokens, were looked at: conjuncts such as ශ්‍රී and ක්‍ර are joined and nothing overflows.
+  No headless Chrome process was left afterwards. The package was rebuilt at 28ca803 (later commits changed only
+  `check-motion` and how the realistic captions treat a `*`), installed clean again, made a contact sheet of each
+  example, and its `check-motion` gave the same four results.
+- Exit code 1 with a message naming the scene file, from the package built at 06da572: a throwing `seek`, a page
+  without `window.scene`, a missing file, a missing Chrome.
 - Not done: nobody has watched the MP4s at full speed; checks were on sampled frames.
