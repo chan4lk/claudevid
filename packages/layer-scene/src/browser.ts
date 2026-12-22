@@ -193,7 +193,10 @@ export async function openScenePage(browser: Browser, layer: SceneLayer): Promis
     const thrown: string[] = [];
     const refused: string[] = [];
     await context.route("**/*", (route) => serve(route, mounts, (reason) => refused.push(reason)));
-    await context.routeWebSocket(/.*/, (ws) => ws.close());
+    await context.routeWebSocket(/.*/, async (ws) => {
+      refused.push(`blocked ${ws.url()}: scenes cannot open connections`);
+      await ws.close();
+    });
     await context.addInitScript((input) => {
       const page = globalThis as unknown as Record<string, unknown>;
       page.sceneInput = input;
@@ -234,7 +237,12 @@ export async function openScenePage(browser: Browser, layer: SceneLayer): Promis
       const problem = thrown[0] ?? refused[0];
       if (problem) throw new SceneError(layer.src, problem);
     };
-    await page.goto(`${ORIGIN}/${encodeURIComponent(relative(root, entry))}`);
+    try {
+      await page.goto(`${ORIGIN}/${encodeURIComponent(relative(root, entry))}`);
+    } catch (err) {
+      checkPage();
+      throw new SceneError(layer.src, `page did not load: ${firstLine(err)}`);
+    }
     let duration: number;
     try {
       const started = page.evaluate(async () => {

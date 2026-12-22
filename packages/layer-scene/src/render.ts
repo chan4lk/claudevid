@@ -84,7 +84,7 @@ export interface SceneLayers {
 type LayerPainter = (frame: number, ctx: SKRSContext2D) => Promise<void>;
 
 // Painters are registered once per process, so two renders at once share this one. Each finds its own
-// state through its timeline's layer objects.
+// state through its timeline's layer objects, so one timeline can be in only one render at a time.
 const painters = new WeakMap<TimelineLayer, LayerPainter>();
 
 registerPainter("scene", async (entry, layer, frame, ctx) => {
@@ -116,12 +116,15 @@ export function prepareSceneLayers(timeline: Timeline, fps: number): SceneLayers
     }
     ctx.drawImage(await source.frame(frame - tl.startFrame), 0, 0);
   };
-  for (const layer of timeline.layers) {
-    if (isSceneLayer(layer.layer)) painters.set(layer, (frame, ctx) => paint(layer, frame, ctx));
+  const layers = timeline.layers.filter((layer) => isSceneLayer(layer.layer));
+  if (layers.some((layer) => painters.has(layer))) {
+    throw new Error("this timeline is already being rendered: wait for that render, or compile the spec again");
   }
+  for (const layer of layers) painters.set(layer, (frame, ctx) => paint(layer, frame, ctx));
 
   return {
     async dispose() {
+      for (const layer of layers) painters.delete(layer);
       sources.clear();
       await browser?.then((b) => b.close()).catch(() => {});
     },

@@ -1,4 +1,7 @@
 // Needs Google Chrome (or CLAUDEVID_CHROME); skipped without it.
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 import type { Browser } from "playwright-core";
@@ -59,12 +62,37 @@ describe.skipIf(!hasChrome)("scene pages in Chrome", () => {
     ["late-image.html", "file not found.*gone.png"],
     ["missing-image.html", "file not found.*logo.png"],
     ["bad-escape.html", "could not load.*100%.png"],
+    ["bad-utf8.html", "could not load.*%E0%A4%A"],
     ["escaping-image.html", "file not found.*outside"],
     ["remote-image.html", "blocked https://example.com/a.png"],
   ])("names the scene when %s fails (AC7)", async (name, reason) => {
     const run = openScenePage(browser, layer(name)).then((page) => page.capture(0.5));
     await expect(run).rejects.toThrow(new RegExp(`${name}.*${reason}`));
   }, 40_000);
+});
+
+describe.skipIf(!hasChrome || process.getuid?.() === 0)("files the system refuses to read (AC7)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "scene-locked-"));
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+  it.each([
+    ["an asset", "locked.png"],
+    ["the page itself", "page.html"],
+  ])("%s", async (_name, locked) => {
+    const page = join(dir, "page.html");
+    for (const name of ["page.html", "locked.png"]) rmSync(join(dir, name), { force: true });
+    writeFileSync(page, '<!doctype html><img src="locked.png"><script>window.scene={duration:1,seek(){}}</script>');
+    writeFileSync(join(dir, "locked.png"), "x");
+    chmodSync(join(dir, locked), 0);
+    const browser = await launchChrome();
+    try {
+      await expect(openScenePage(browser, { ...layer("x"), src: page })).rejects.toThrow(
+        new RegExp(`page\\.html": could not load .*${locked}.*EACCES`),
+      );
+    } finally {
+      await browser.close();
+    }
+  });
 });
 
 it("names the fix when Chrome is missing (AC7)", async () => {
