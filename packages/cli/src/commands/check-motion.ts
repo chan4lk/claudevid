@@ -99,7 +99,13 @@ export async function runCheckMotionFromCli(argv: string[]): Promise<void> {
   if (!statSync(args.videoPath, { throwIfNoEntry: false })?.isFile()) {
     throw new Error(`"${args.videoPath}" is not a video file on disk`);
   }
-  const report = parseMotionLog(await runFreezeDetect(args));
+  const log = await runFreezeDetect(args);
+  const report = parseMotionLog(log);
+  // freezedetect takes every frame of a moving picture for a hold when a hold may be as short as one frame.
+  const frames = Number([...log.matchAll(/^frame=\s*(\d+)/gm)].at(-1)?.[1]), frameSeconds = report.durationSeconds / frames;
+  if (!(args.minHoldSeconds > frameSeconds * 1.005)) {
+    throw new ArgError(`--min-hold is ${args.minHoldSeconds} s, but must be longer than one frame of this video, ${frameSeconds.toFixed(3)} s`);
+  }
   const ok = report.frozenPercent <= args.maxFrozenPercent;
   const longest = report.longestHoldSeconds
     ? `, longest hold ${report.longestHoldSeconds.toFixed(1)}s at ${report.longestHoldAt.toFixed(1)}s`

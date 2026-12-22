@@ -340,10 +340,11 @@ export function pot(g, x, y, t, { level = 0, col = PAPER, stir = 0, swirls = [],
 
 const ROLES = { query: "#ffd84a", key: "#7deaff", value: "#ff8a70" };
 /** Caption that pops in word by word (letters would break Sinhala conjuncts). `{query|text}`, `{key|text}` and
- * `{value|text}` colour a phrase. `u` = seconds since it entered, `gone` = seconds since it began to leave. */
-export function caption(g, s, u, gone = 0, y = 118) {
+ * `{value|text}` colour a phrase. `u` = seconds since it entered, `gone` = seconds since it began to leave. `say` fills
+ * in the words of the video after the marks are read, so that marks inside a word are shown as they are. */
+export function caption(g, s, u, gone = 0, { y = 118, say = (text) => text } = {}) {
   if (u <= 0 || gone > 0.8) return;
-  const words = [...s.matchAll(/\{(\w+)\|([^}]*)\}|[^{]+|\{/g)].flatMap((m) => (m[2] ?? m[0]).split(/(\s+)/).filter(Boolean).map((w) => [w, ROLES[m[1]] ?? "#fff3d6"]));
+  const words = [...s.matchAll(/\{(\w+)\|((?:\{\w+\}|[^}])*)\}|(?:(?!\{\w+\|)[^])+|\{/g)].flatMap((m) => say(m[2] ?? m[0]).split(/(\s+)/).filter(Boolean).map((w) => [w, ROLES[m[1]] ?? "#fff3d6"]));
   g.font = `900 66px ${g.fontFamily}`;
   const wide = words.map(([w]) => g.measureText(w).width), total = wide.reduce((a, b) => a + b, 0), k = Math.min(1, 1640 / total);
   let x = -total / 2;

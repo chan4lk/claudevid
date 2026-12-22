@@ -9,7 +9,6 @@ import {
 } from "claudevid/stage3d";
 
 // ---------- input ----------
-const { params = {}, cues = {} } = window.sceneInput ?? {};
 const { tokens, output, weights, labels, cues: at, fontFamily } = promptInput(window.sceneInput, {
   labels: {
     tokens: "Words become tokens", prefill: "Prefill: all at once", attention: "“{token}” asks every key", blend: "Values blend by weight",

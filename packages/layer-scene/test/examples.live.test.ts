@@ -179,6 +179,24 @@ describe.skipIf(!hasChrome)("example scenes", () => {
     await page.close();
   }, 60_000);
 
+  it.each([
+    ["{key|c}", "{token}", "{key|c}"],
+    ["{query|c}", "say {token} now", "say {query|c} now"],
+    ["a|b}", "{key|{token}}", "{key|a|b}}"],
+    ["{key|c}", "{query|{token}}", "{query|{key|c}}"],
+  ])("the cartoon caption shows the token %j in %j as it is, not as a mark", async (token, label, asMark) => {
+    const layer = load("attention-cartoon.json");
+    const shoot = async (prefill: string) => {
+      const page = await openScenePage(browser, { ...layer, params: { tokens: ["a", "b", token], labels: { prefill } } });
+      const frame = await page.capture(6.5);
+      await page.close();
+      return Buffer.from(frame);
+    };
+    const shown = await shoot(label);
+    expect(shown.equals(await shoot(label))).toBe(true);
+    expect(shown.equals(await shoot(asMark))).toBe(false);
+  }, 60_000);
+
   const badWeights = [[0.5, 0.5], [1.2, -0.1, -0.1, 0, 0], [0.5, 0.5, 0.5, 0, 0], ["1", 0, 0, 0, 0]];
   it.each(examples.flatMap((name) => badWeights.map((weights) => [name, weights] as const)))(
     "%s refuses weights %j",

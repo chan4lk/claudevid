@@ -62,6 +62,19 @@ describe.skipIf(spawnSync("ffmpeg", ["-version"]).status !== 0)("check-motion on
       log.mockRestore();
     }
   });
+  it.each([
+    ["no hold at all", 10, ["--min-hold", "0"]],
+    ["one frame", 10, ["--min-hold", "0.1"]],
+    ["one frame at a frame rate with a rounded interval", 30, ["--min-hold", "0.033333"]],
+    ["the default at 2 fps", 2, []],
+    ["the default at 1 fps", 1, []],
+  ])("refuses a hold too short to tell from motion: %s", async (_name, fps, flags) => {
+    const file = join(dir, `moving-${fps}.mp4`);
+    execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", `testsrc2=s=64x64:r=${fps}:d=6`, "-pix_fmt", "yuv420p", file]);
+    await expect(runCheckMotionFromCli([file, ...flags])).rejects.toThrow(/must be longer than one frame/);
+    await runCheckMotionFromCli([file, "--min-hold", String(1.2 / fps)]);
+    expect(process.exitCode).toBe(0);
+  });
   it.each(["none.mp4", "", "pipe.mp4"])("refuses %j, which is not a file", async (name) => {
     if (name === "pipe.mp4") execFileSync("mkfifo", [join(dir, name)]);
     await expect(runCheckMotionFromCli([join(dir, name)])).rejects.toThrow(/not a video file/);
