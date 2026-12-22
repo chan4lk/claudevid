@@ -30,7 +30,10 @@
     "onnxruntime-node": "^1.19.0",
     "shiki": "^4.4.3",
     "zod": "^3.23.8",
-    "zod-to-json-schema": "^3.23.5"
+    "zod-to-json-schema": "^3.23.5",
+    "@claudevid/layer-scene": "workspace:*",
+    "playwright-core": "^1.56.1",
+    "three": "^0.180.0"
   },
   "devDependencies": {
     "@types/node": "^22.7.4",

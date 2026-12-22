@@ -26,6 +26,18 @@ const SKILL_SCHEMA_PATH = join(
 const EXAMPLES_DIR = join(packageRoot, "examples");
 const SKILL_EXAMPLES_DIR = join(repoRoot, ".claude", "skills", "video-generator", "examples");
 
+describe("the scene layer is described (014 AC15)", () => {
+  const skill = join(repoRoot, ".claude", "skills", "video-generator", "SKILL.md");
+  it.each([
+    ["prompt", PROMPT_PATH, ["`scene` layer", "`params`", "`cues`", "`blur: 2`"]],
+    ["schema", SCHEMA_PATH, ['"const": "scene"', '"params"', '"cues"', '"blur"']],
+    ["skill", skill, ['"type": "scene"', "window.scene", "claudevid/stage3d", "claudevid/cartoon", "claudevid/realistic", "check-motion"]],
+  ])("in the %s", (_name, path, words) => {
+    const text = readFileSync(path, "utf-8");
+    for (const word of words) expect(text).toContain(word);
+  });
+});
+
 describe("generated assets drift check (AC7)", () => {
   it("generatePromptContent() matches the committed packages/claude/prompts/video-director.md", () => {
     const committed = readFileSync(PROMPT_PATH, "utf-8");

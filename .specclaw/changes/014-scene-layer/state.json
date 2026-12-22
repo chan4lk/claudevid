@@ -1,0 +1,15 @@
+{
+  "change": "014-scene-layer",
+  "phase": "pr",
+  "branch": "",
+  "size": "architectural",
+  "phases": {
+    "proposal": {"status":"approved","at":"2026-12-22T06:16:00Z"},
+    "spec": {"status":"done","at":"2026-12-22T06:17:28Z"},
+    "design": {"status":"done","at":"2026-12-22T06:17:28Z"},
+    "tasks": {"status":"done","at":"2026-12-22T06:17:28Z"},
+    "build": {"status":"in-progress","at":"2026-12-22T06:23:58Z"},
+    "verify": {"status":"passed","at":"2026-12-22T09:07:18Z","verdict":"PASS"},
+    "pr": {"status":"raised","at":"2026-12-22T09:07:52Z","url":"https://github.com/chan4lk/claudevid/pull/13"}
+  }
+}

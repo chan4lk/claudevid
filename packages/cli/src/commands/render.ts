@@ -8,7 +8,7 @@ import { dirname, resolve as resolvePath } from "node:path";
 
 import { parseSpec } from "@claudevid/core";
 
-import { ArgError, findFlagValue, hasFlag } from "../args.js";
+import { ArgError, findFlagValue, findStyle, hasFlag, type SceneStyle } from "../args.js";
 import { runRenderPipeline } from "../render-pipeline.js";
 import { resolveSceneAudioPaths } from "../scene-audio-paths.js";
 
@@ -26,6 +26,7 @@ export interface RenderCommandArgs {
   /** spec.md FR8 — extra allowed root for `scene.audio.src` resolution, in addition to the spec
    * file's own directory. */
   audioRoot?: string;
+  style?: SceneStyle;
 }
 
 export interface RenderDeps {
@@ -68,7 +69,7 @@ export function parseRenderArgs(argv: string[]): RenderCommandArgs {
     throw new ArgError("--captions-allow-partial requires --captions");
   }
 
-  return { specPath, outPath, force, captions, cpuEncode, captionsAllowPartial, audioRoot };
+  return { specPath, outPath, force, captions, cpuEncode, captionsAllowPartial, audioRoot, style: findStyle(argv) };
 }
 
 /**
@@ -100,7 +101,7 @@ export async function runRender(args: RenderCommandArgs, deps: RenderDeps): Prom
   // the spec. Diagnostics are printed in the same shape as parseSpec's own.
   const resolveAudioPaths = deps.resolveSceneAudioPaths ?? resolveSceneAudioPaths;
   const specDir = dirname(resolvePath(args.specPath));
-  const resolved = resolveAudioPaths(result.spec, { specDir, audioRoot: args.audioRoot });
+  const resolved = resolveAudioPaths(result.spec, { specDir, audioRoot: args.audioRoot, style: args.style });
   if (!resolved.ok) {
     const message = resolved.diagnostics
       .map((d) => `${d.path}: ${d.message}${d.suggestion ? `, suggestion: ${d.suggestion}` : ""}`)

@@ -46,11 +46,34 @@ describe("runInit (FR1/AC1)", () => {
     expect(deps.dirs.has("/project/specs")).toBe(true);
   });
 
+  it("scaffolds one animated spec with its page in every style (014 AC16)", () => {
+    const deps = makeDeps();
+    deps.readFile = (path) => `content of ${path}`;
+
+    runInit({}, deps);
+
+    expect(deps.writes.get("/project/specs/attention.json")).toBe("content of scenes/attention-3d.json");
+    for (const page of ["attention-3d.html", "attention-cartoon.html", "attention-realistic.html"]) {
+      expect(deps.writes.get(`/project/specs/${page}`)).toBe(`content of scenes/${page}`);
+    }
+  });
+
   it("refuses to overwrite an existing claudevid.config.json without --force", () => {
     const deps = makeDeps(new Set(["/project/claudevid.config.json"]));
 
     expect(() => runInit({}, deps)).toThrow(ArgError);
     expect(deps.writes.size).toBe(0);
+  });
+
+  it.each([
+    "specs/example.json", "specs/attention.json", "specs/attention-3d.html", "specs/attention-cartoon.html", "specs/attention-realistic.html",
+  ])("refuses to overwrite an edited %s without --force", (file) => {
+    const deps = makeDeps(new Set([`/project/${file}`]));
+
+    expect(() => runInit({}, deps)).toThrow(file);
+    expect(deps.writes.size).toBe(0);
+    runInit({ force: true }, deps);
+    expect(deps.writes.has(`/project/${file}`)).toBe(true);
   });
 
   it("overwrites an existing claudevid.config.json when --force is set", () => {

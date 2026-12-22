@@ -15,3 +15,15 @@ export function findFlagValue(argv: string[], flag: string): string | undefined 
 export function hasFlag(argv: string[], flag: string): boolean {
   return argv.includes(flag);
 }
+
+export const SCENE_STYLES = ["3d", "cartoon", "realistic"] as const;
+export type SceneStyle = (typeof SCENE_STYLES)[number];
+
+/** `--style <name>`: which version of the spec's scene pages to use. */
+export function findStyle(argv: string[]): SceneStyle | undefined {
+  const value = findFlagValue(argv, "--style");
+  if (value === undefined) return undefined;
+  const style = SCENE_STYLES.find((name) => name === value);
+  if (!style) throw new ArgError(`--style must be one of ${SCENE_STYLES.join(", ")}, got "${value}"`);
+  return style;
+}

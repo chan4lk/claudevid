@@ -52,6 +52,20 @@ For any `code` layer:
   no strong preference, prefer a theme that matches the brand kit's overall tone (dark palette ->
   a dark theme, light palette -> a light theme).
 
+## Scene Layers: Animated Web Pages
+
+A `scene` layer plays an HTML page as moving footage: cartoon, 3D or realistic animation.
+You cannot write that page here, so emit a `scene` layer only when the user names an existing
+page. Never invent a `src`. When you do use one:
+
+- `width` and `height` are the page's size in pixels. To fill the frame, use the video's own
+  size with `x: 0` and `y: 0`; without them the layer starts at the centre of the frame.
+- `params` holds the content the page displays and `cues` holds the seconds, counted from the
+  layer's start, at which its beats begin. Set each cue to the moment the narration reaches it.
+- `blur: 2` gives natural motion blur; keep `blur: 1` for a page built on `claudevid/realistic`,
+  which blurs motion itself. Use `fps: 60` for smooth motion.
+- Do not cover the page with text layers; it draws its own labels.
+
 ## Brand Kit
 
 No brand kit is configured for this project. Choose generic, sensible defaults: a cohesive

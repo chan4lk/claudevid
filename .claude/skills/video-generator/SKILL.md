@@ -74,6 +74,70 @@ node scripts/render.mts <spec-file> --out <output.mp4>
 Each script forwards its argv verbatim to the built CLI's `validate`/`render` command and exits
 with that command's exit code. Always validate a spec before rendering it.
 
+## Scene layers: cartoon, 3D and realistic animation
+
+A `scene` layer plays a local HTML page as footage. Use it when an idea needs a moving picture
+rather than text on a slide:
+
+```json
+{ "type": "scene", "src": "attention-3d.html", "x": 0, "y": 0, "width": 1920, "height": 1080,
+  "blur": 2, "params": { "tokens": ["The", "cat", "sat"] }, "cues": { "attention": 9.5 } }
+```
+
+It needs Google Chrome on the machine (or `CLAUDEVID_CHROME=<path to a Chromium binary>`).
+
+**Start from an example.** `claudevid init` writes `specs/attention.json`, an explanation of prefill,
+attention and decode, with its page in each style. Change `params` and `cues` there, and choose the
+style when you render:
+
+```bash
+claudevid render specs/attention.json --style cartoon --out video.mp4   # 3d, cartoon or realistic
+```
+
+`--style` works with `render` and `preview`. It swaps every page named `<name>-<style>.html` for its
+version in the chosen style, and sets the `blur` that suits it. Without it, the `src` in the spec
+decides. The three pages share their values: `tokens` (3 to 8), `output` (1 to 4), `weights`, `fontFamily`, the cues, and
+the labels `tokens`, `prefill`, `attention`, `blend`, `decode`, `cache`, `model` and `weights` (the
+realistic page has no `blend` caption). In any label, `{token}` is the last prompt word. A cue you leave out keeps its usual gap
+to the one before. Keep labels plain
+if you want to switch styles: `*stars*` (realistic) and `{query|text}` (cartoon) colour a phrase in one
+style only.
+
+For a new subject, build a page from the same kit:
+
+| Import | Style |
+|---|---|
+| `claudevid/stage3d` | stylized 3D |
+| `claudevid/cartoon` | 2D characters |
+| `claudevid/realistic` | realistic materials and light; the slowest to render |
+| `claudevid/motion` | easing, springs and seeded noise, for any style |
+| `three`, `three/addons/…` | Three.js itself |
+
+**The page's contract.** Set `window.scene = { duration, ready?, seek(t) }`. `seek(t)` draws the
+picture at `t` seconds and must depend on `t` alone: several copies of the page render different
+frames at the same time. So use no timers, `requestAnimationFrame`, CSS transitions, `Date.now()`
+or `Math.random()`. `ready` is an optional promise for fonts and textures. Read
+`window.sceneInput.params` and `window.sceneInput.cues` for the layer's values.
+
+**Vertical and square videos.** The 3D example refills the frame. The cartoon and realistic ones keep
+their 16:9 picture whole, with plain space above and below.
+
+**Limits.** The page reaches only files in its own folder, never the network, so keep fonts and
+images beside it. `src` must sit under the spec's folder. An error in the page, or a `console.error`, stops the render and
+names the page.
+
+**What makes it good.** Use 60 fps and `blur: 2` (`blur: 1` for the
+realistic kit, which blurs motion itself). Keep something moving at all times, ease camera
+moves over about 2 seconds, dim what is not being explained, move objects instead of swapping them,
+and give each role one colour throughout. Take cue times from the measured narration. Then look at
+`preview --sheet`, and check the finished video:
+
+```bash
+claudevid check-motion video.mp4 --max-frozen 5
+```
+
+It reports how much of the video stands still and exits 1 above the limit (default 10%).
+
 ## Captions are never hand-authored
 
 Do not emit a layer with `"type": "captions"` when writing a `VideoSpec` by hand or via Claude

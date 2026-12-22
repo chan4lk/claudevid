@@ -1,0 +1,446 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  body { margin: 0; overflow: hidden; background: #000; }
+  canvas { position: absolute; inset: 0; }
+  #frame { position: absolute; }
+  #overlay { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+  .caption, #cache { position: absolute; bottom: 76px; font-weight: 500; font-size: 60px; line-height: 72px; white-space: pre; color: #f6ead2; text-shadow: 0 2px 18px #000c; }
+  .caption { left: 112px; }
+  .caption b, #count { font-weight: 500; color: #ffc46b; }
+  #cache { right: 112px; display: flex; font-variant-numeric: lining-nums; }
+  #count { margin-left: 18px; min-width: 44px; }
+  #note { bottom: auto; font-size: 44px; font-style: italic; color: #ffd9a0; }
+</style>
+<div id="frame"><div id="overlay"><div id="cache"><span></span><div id="count"></div></div></div></div>
+<script type="module">
+import * as T from "three";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { promptInput, clamp, drift, lerp, rng, smooth, spring } from "claudevid/motion";
+import {
+  SINHALA_FONTS, accumulate, beam, box, cameraTrack, cylinder, dust, filmGrade, glow, labelCard, labelTexture, lathe,
+  layeredVial, materials, mesh, odometer, roomLight, surface, weightedBeads, worldUV,
+} from "claudevid/realistic";
+
+/* ---------- input ---------- */
+const { params = {} } = window.sceneInput ?? {};
+// *Stars* mark the accent colour.
+const { tokens, output, weights, labels, marked, say, cues } = promptInput(window.sceneInput, {
+  labels: {
+    tokens: "Words become *tokens*",
+    prefill: "*Prefill:* all at once",
+    attention: "*Attention:* “{token}” looks back",
+    decode: "*Decode:* one at a time",
+    cache: "KV cache",
+    model: "MODEL",
+    weights: "example weights",
+    q: "Q", k: "K", v: "V",
+  },
+  beats: [["prefill", 5.1, 0.1], ["attention", 4.5, 0.1], ["blend", 3.4, 0.1], ["decode", 3.4, 0.1]],
+});
+const total = weights.reduce((a, w) => a + w, 0);
+
+await Promise.all([...document.fonts].map((face) => face.load())); // cards are drawn once, so a page font must be there first
+const family = (fallback) => [params.fontFamily, fallback, SINHALA_FONTS].filter(Boolean).join(", ");
+const TYPED = family('"American Typewriter", Georgia'), ENGRAVED = family("Baskerville, Georgia");
+const SPOKEN = family('"Hoefler Text", Baskerville, Georgia');
+
+/* ---------- timing ---------- */
+const BEATS = ["start", "prefill", "attention", "blend", "decode"], USUAL = [0, 5.1, 9.6, 13, 16.4];
+const CUE = { start: 0, ...cues };
+// A beat shorter than usual plays its steps closer together; a longer one holds at its end.
+const pace = (i) => (i === 4 ? 1 : Math.min(1, (CUE[BEATS[i + 1]] - CUE[BEATS[i]]) / (USUAL[i + 1] - USUAL[i])));
+const PACE = BEATS.map((_, i) => pace(i));
+const at = (name, offset = 0) => CUE[name] + offset * PACE[BEATS.indexOf(name) - (offset < 0 ? 1 : 0)];
+
+const N = tokens.length, ALL = [...tokens, ...output], LANES = ALL.length;
+// One cycle: token `q` reads the cache, the values blend, and the stamp prints the next token.
+const cycles = [{
+  q: N - 1, w: weights.map((w) => w / total), leave: at("attention"), beams: at("attention", 1.4), beads: at("blend"),
+  span: 1.7 * PACE[3], mix: at("blend", 2.2), mixing: 1.1 * PACE[3], off: at("decode"), press: at("decode", 0.45), back: at("decode", 0.8),
+}];
+// When each token enters the model, and how slowly it passes through.
+const ENTER = tokens.map((_, i) => at("prefill", 0.1 + i * 0.06)), RATE = ALL.map((_, i) => (i < N ? 1.45 * PACE[1] : 0.95));
+output.forEach((_, j) => {
+  const last = j === output.length - 1, before = cycles[j], enter = before.press + (j ? 0.35 : 0.65), leave = enter + (j ? 1.25 : 1.4);
+  ENTER.push(enter);
+  cycles.push({
+    // The new token takes a share, and the older ones keep their proportions.
+    q: N + j, w: [...before.w.map((w) => w * (j ? 0.85 : 0.7)), j ? 0.15 : 0.3], leave, beams: leave + 0.45, beads: leave + 0.5,
+    span: 0.4, mix: leave + 1.2, mixing: 0.4, off: last ? Infinity : leave + 1.5, press: last ? Infinity : leave + 1.6, back: last ? Infinity : leave + 2.1,
+  });
+});
+
+/* ---------- stage ---------- */
+// The shots are composed for 16:9, so other shapes get that picture whole, in the middle.
+const SCALE = Math.min(innerWidth / 1920, innerHeight / 1080), W = Math.round(1920 * SCALE), H = Math.round(1080 * SCALE);
+const PI = Math.PI, V3 = (x, y, z) => new T.Vector3(x, y, z), rnd = rng(5);
+const renderer = new T.WebGLRenderer({ preserveDrawingBuffer: true, powerPreference: "high-performance" });
+renderer.setSize(W, H);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = T.PCFSoftShadowMap;
+renderer.toneMapping = T.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.25;
+const frame = document.getElementById("frame");
+frame.style.left = `${Math.floor((innerWidth - W) / 2)}px`;
+frame.style.top = `${Math.floor((innerHeight - H) / 2)}px`;
+frame.prepend(renderer.domElement);
+const overlay = document.getElementById("overlay");
+overlay.style.zoom = SCALE;
+const scene = new T.Scene(), M = materials();
+scene.background = new T.Color("#050302");
+
+const PITCH = 2.1, lane = (i) => (i - (LANES - 1) / 2) * PITCH, RUN = LANES * PITCH, CARD_W = 1.6, CARD_H = 0.95;
+const ROLE = { q: "#4aa3ff", k: "#c4984a", v: "#a30d42" };
+// Values keep one hue; only the shade tells the tokens apart.
+const INK = ALL.map((_, i) => new T.Color(["#6d0f33", "#e0447a", "#a3174a", "#ee6590"][i % 4]));
+const light = roomLight(renderer, scene, { spread: Math.max(1, LANES / 8) });
+M.glass.envMap = scene.environment;
+M.glass.envMapIntensity = 1.6;
+
+/* ---------- desk and background ---------- */
+box(60, 0.6, 22, M.walnut, scene, 0, -0.33, -1, 0.05);
+box(RUN + 4.9, 0.06, 7.6, M.leather, scene, 0.9, -0.03, 2.6, 0.02);
+for (const z of [6.25, -1.05]) box(RUN + 4.6, 0.02, 0.05, M.brass, scene, 0.9, 0.003, z, 0.005);
+for (let i = 0; i <= LANES; i++) box(0.035, 0.02, 7.3, M.brass, scene, lane(i) - PITCH / 2, 0.003, 2.6, 0.005);
+
+function drawerWall(cols, rows) {
+  const count = cols * rows, m = new T.Matrix4();
+  const fronts = new T.InstancedMesh(worldUV(new RoundedBoxGeometry(1.8, 1.05, 0.3, 2, 0.05)), M.mahogany, count);
+  const knobs = new T.InstancedMesh(new T.SphereGeometry(0.11, 12, 8), M.brass, count);
+  const tags = new T.InstancedMesh(new T.BoxGeometry(0.8, 0.34, 0.04), new T.MeshStandardMaterial({ color: "#b9a57c", roughness: 0.9 }), count);
+  for (let i = 0; i < count; i++) {
+    const x = ((i % cols) - cols / 2 + 0.5) * 1.95, y = Math.floor(i / cols) * 1.2 - 0.6, z = -14 + (rnd() < 0.06 ? 0.5 : 0);
+    fronts.setMatrixAt(i, m.makeTranslation(x, y, z));
+    fronts.setColorAt(i, new T.Color().setScalar(0.55 + rnd() * 0.5));
+    knobs.setMatrixAt(i, m.makeTranslation(x, y - 0.3, z + 0.22));
+    tags.setMatrixAt(i, m.makeTranslation(x, y + 0.16, z + 0.16));
+  }
+  for (const o of [fronts, knobs, tags]) {
+    o.receiveShadow = true;
+    o.frustumCulled = false;
+    scene.add(o);
+  }
+  box(cols * 2, 16, 0.3, M.dark, scene, 0, 4, -14.4);
+}
+drawerWall(34, 10);
+
+const lamps = [];
+function lamp(parent, color, intensity, reach, x, y, z) {
+  const l = new T.PointLight(color, intensity, reach, 2);
+  l.position.set(x, y, z);
+  parent.add(l);
+  lamps.push([l, intensity]);
+}
+for (const [x, y, z, k] of [[-11, 5.2, -12, 1], [2.5, 6, -12.6, 0.8], [13, 5, -11.5, 1]]) {
+  mesh(new T.SphereGeometry(0.34, 24, 16), glow("#ffb060", 9 * k), scene, x, y, z).castShadow = false;
+  lamp(scene, "#ffa04c", 55 * k, 14, x, y - 0.2, z + 0.8);
+}
+{ // Banker's lamp on the left, books on the right.
+  const g = new T.Group();
+  g.position.set(-RUN / 2 - 4.05, 0, -2.2);
+  scene.add(g);
+  lathe([[0, 0], [1, 0], [1, 0.1], [0.85, 0.18], [0.25, 0.26], [0.12, 0.4], [0.1, 3.1], [0, 3.1]], M.brass, g, 0, 0, 0);
+  const shade = new T.MeshPhysicalMaterial({ color: "#0c5a38", roughness: 0.08, clearcoat: 1, emissive: "#0e6a3c", emissiveIntensity: 0.12, side: T.DoubleSide });
+  mesh(new T.CylinderGeometry(0.75, 0.75, 3, 40, 1, true, -PI / 2, PI), shade, g, 0.2, 3.1, 0).rotation.set(0, 0.5, PI / 2, "YXZ");
+  lamp(g, "#ffb266", 30, 9, 0.4, 2.7, 0.4);
+  let y = 0;
+  for (const [w, h, d, color] of [[2.6, 0.5, 1.9, "#5b1f17"], [2.4, 0.38, 1.7, "#1d3444"], [2.2, 0.45, 1.6, "#59431a"]]) {
+    const x = RUN / 2 + 2.95 + rnd() * 0.2, turn = -0.25 + rnd() * 0.3, { roughnessMap, normalMap } = M.leather;
+    box(w, h, d, surface({ roughnessMap, normalMap }, { color }), scene, x, y + h / 2, -2.6, 0.05).rotation.y = turn;
+    box(w - 0.1, h - 0.12, d + 0.02, M.paper, scene, x + 0.05, y + h / 2, -2.6, 0.02).rotation.y = turn;
+    y += h;
+  }
+}
+
+/* ---------- KV cache: a cabinet with one drawer per token ---------- */
+const CAB_Z = -3.6, CAB_D = 3, DRAWER_Y = 1.25, SLOT_Y = DRAWER_Y + 0.17;
+const lid = M.mahogany.clone();
+lid.color.set("#999");
+lid.envMapIntensity = 0.6;
+box(RUN + 0.6, 0.16, CAB_D + 0.3, lid, scene, 0, 2.3, CAB_Z - CAB_D / 2 + 0.05, 0.05);
+box(RUN + 0.3, 0.3, CAB_D, M.mahogany, scene, 0, 0.15, CAB_Z - CAB_D / 2, 0.04);
+box(RUN + 0.3, 2.2, 0.1, M.dark, scene, 0, 1.2, CAB_Z - CAB_D, 0.02);
+for (let i = 0; i <= LANES; i++) box(0.13, 2.1, CAB_D, M.mahogany, scene, lane(i) - PITCH / 2, 1.2, CAB_Z - CAB_D / 2, 0.02, "y");
+const drawers = ALL.map((_, i) => {
+  const g = new T.Group();
+  g.position.set(lane(i), DRAWER_Y, CAB_Z);
+  scene.add(g);
+  box(1.92, 1.72, 0.14, M.mahogany, g, 0, 0, 0, 0.04);
+  box(1.7, 0.06, 2.4, M.dark, g, 0, -0.7, -1.2);
+  for (const s of [-1, 1]) {
+    box(0.07, 1.1, 2.4, M.dark, g, s * 0.82, -0.2, -1.2);
+    box(CARD_W + 0.14, 0.07, 0.07, M.brass, g, 0, 0.17 + s * (CARD_H / 2 + 0.035), 0.11, 0.02);
+    box(0.07, CARD_H, 0.07, M.brass, g, s * (CARD_W / 2 + 0.035), 0.17, 0.11, 0.02);
+  }
+  lathe([[0, 0], [0.05, 0], [0.05, 0.1], [0.12, 0.16], [0.13, 0.22], [0.08, 0.27], [0, 0.28]], M.brass, g, 0, -0.62, 0.06).rotation.x = PI / 2;
+  // A jewel lamp on the cabinet lip lights when the slot is full.
+  const jewel = glow("#ffa640", 0);
+  mesh(new T.SphereGeometry(0.09, 24, 16), jewel, scene, lane(i), 2.31, CAB_Z + 0.2);
+  lathe([[0.09, 0], [0.13, 0], [0.14, 0.05], [0.1, 0.07]], M.brass, scene, lane(i), 2.31, CAB_Z + 0.17).rotation.x = PI / 2;
+  return { g, jewel };
+});
+
+/* ---------- the model: a housing that every card passes under ---------- */
+const HOUSE_X = 0.9, HOUSE_W = RUN + 3.9;
+box(HOUSE_W, 0.85, 0.9, M.mahogany, scene, HOUSE_X, 0.9, 0, 0.05);
+for (const y of [0.5, 1.3]) box(HOUSE_W + 0.05, 0.07, 0.97, M.brass, scene, HOUSE_X, y, 0, 0.02);
+box(HOUSE_W, 0.06, 0.3, M.brass, scene, HOUSE_X, 0.47, 0.6, 0.02); // ledge that holds the query card
+for (const s of [-1, 1]) box(0.35, 1.45, 1.1, M.brass, scene, HOUSE_X + (s * HOUSE_W) / 2, 0.7, 0, 0.06);
+const windows = ALL.map((_, i) => {
+  const m = glow("#ff9a3c", 0.04);
+  lathe([[0.27, 0], [0.36, 0], [0.37, 0.05], [0.33, 0.1], [0.28, 0.1], [0.27, 0.02]], M.brass, scene, lane(i), 0.9, 0.45).rotation.x = PI / 2;
+  mesh(new T.CircleGeometry(0.28, 40), m, scene, lane(i), 0.9, 0.462).castShadow = false;
+  mesh(new T.SphereGeometry(0.4, 32, 12, 0, 2 * PI, 0, 0.75), M.glass, scene, lane(i), 0.9, 0.2).rotation.x = PI / 2;
+  return m;
+});
+const sign = labelCard(labels.model, 1.35, 0.52, {
+  body: M.brass, margin: 0.05, background: ROLE.k, ink: "#1d1006", font: ENGRAVED, size: 0.72, y: 0.55, face: { metalness: 0.75, roughness: 0.38 },
+});
+sign.position.set(lane(1) + PITCH / 2, 0.9, 0.455);
+scene.add(sign);
+
+/* ---------- cards and tiles ---------- */
+const add = (o) => (scene.add(o), o);
+const card = (text, printed) =>
+  add(labelCard(text, CARD_W, CARD_H, { body: M.paper, background: "paper", font: TYPED, ink: printed ? "#5e2c1c" : undefined }));
+const cards = ALL.map((w, i) => card(w, i >= N));
+const blanks = output.map(() => card("")); // paper that waits for the stamp
+const tile = (text, color, ink, body, face) =>
+  add(labelCard(text, 0.64, 0.64, { depth: 0.09, radius: 0.035, margin: 0.05, body, background: color, ink, font: ENGRAVED, size: 0.9, y: 0.55, face }));
+const lacquer = (color, glowing) => new T.MeshPhysicalMaterial({ color, roughness: 0.3, clearcoat: 0.6, clearcoatRoughness: 0.25, emissive: color, emissiveIntensity: glowing });
+const valueBody = lacquer(ROLE.v, 0.05), queryBody = lacquer(ROLE.q, 0.35);
+const tiles = ALL.map(() => [
+  tile(labels.k, ROLE.k, "#1d1006", M.brass, { metalness: 0.6, roughness: 0.3 }),
+  tile(labels.v, ROLE.v, "#fff6e2", valueBody, { roughness: 0.9, specularIntensity: 0.2 }),
+]);
+
+// Glass plates on the cabinet show the example weights.
+const plateGlass = new RoundedBoxGeometry(1.25, 0.82, 0.06, 3, 0.025), plateFace = new T.PlaneGeometry(1.22, 0.79);
+const backing = new T.MeshBasicMaterial({ color: "#060302", transparent: true, opacity: 0.62, depthWrite: false });
+const plates = weights.map((w, i) => {
+  box(0.8, 0.1, 0.2, M.brass, scene, lane(i), 2.43, CAB_Z - 0.15, 0.03);
+  mesh(plateGlass, M.glass, scene, lane(i), 2.88, CAB_Z - 0.15);
+  mesh(plateFace, backing, scene, lane(i), 2.88, CAB_Z - 0.14);
+  const map = labelTexture(w.toFixed(2).replace(/^0/, ""), 1.22, 0.79, { ink: "#ffd9a0", font: ENGRAVED, size: 0.92, y: 0.56 });
+  const m = new T.MeshBasicMaterial({ map, transparent: true, blending: T.AdditiveBlending, depthWrite: false, opacity: 0 });
+  mesh(plateFace, m, scene, lane(i), 2.88, CAB_Z - 0.11);
+  return m;
+});
+
+/* ---------- carriage: the vial of blended values feeds a stamp ---------- */
+const car = add(new T.Group()), arm = new T.Group(), stamp = new T.Group();
+car.add(arm);
+arm.add(stamp);
+box(1, 0.16, 1.15, M.brass, car, 0, 1.42, 0, 0.04);
+box(0.3, 0.22, 3.2, M.brass, arm, 0, 1.44, 1.75, 0.05);
+cylinder(0.24, 0.5, M.brass, arm, 0, 1.4, 3);
+cylinder(0.09, 1.5, M.brass, stamp, 0, 0.95, 3);
+box(CARD_W + 0.12, 0.2, CARD_H + 0.12, M.mahogany, stamp, 0, 0.1, 3, 0.04);
+box(CARD_W + 0.16, 0.06, CARD_H + 0.16, M.brass, stamp, 0, 0.22, 3, 0.02);
+lathe([[0, 0], [0.13, 0], [0.1, 0.12], [0.2, 0.3], [0.16, 0.46], [0, 0.5]], M.mahogany, stamp, 0, 1.68, 3);
+const vial = layeredVial(LANES, M, car);
+vial.group.position.y = 1.49;
+
+for (const c of cycles) {
+  c.card = card(ALL[c.q], c.q >= N);
+  c.tile = tile(labels.q, ROLE.q, "#f4faff", queryBody, { emissive: ROLE.q, emissiveIntensity: 0.12, roughness: 0.3 });
+  c.shafts = c.w.map(() => beam(ROLE.q, scene));
+  c.values = weightedBeads(c.w, INK, scene, { start: c.beads, span: c.span });
+  c.blended = c.w.reduce((sum, w, i) => sum.add(INK[i].clone().multiplyScalar(w)), new T.Color(0, 0, 0));
+}
+const motes = dust(scene, [-9, 0.3, -5], [11, 5.3, 1.5]);
+
+/* ---------- choreography ---------- */
+const bump = (t, start, dur) => Math.sin(PI * smooth(t, start, dur));
+const drawerZ = (i, t) => {
+  const s = ENTER[i], k = RATE[i];
+  return CAB_Z + 1.35 * spring(t, s + 0.5 * k, { dur: 0.6 * k, bounce: 0.15 }) * (1 - smooth(t, s + 1.55 * k, 0.5 * k));
+};
+const middle = (N - 1) / 2;
+function cardPose(i, t) {
+  const s = ENTER[i], k = RATE[i];
+  let p = V3(lane(i), 0.018, 3), yaw = Math.sin(i * 7.7) * 0.025, tilt = -PI / 2;
+  if (i < N) { // the strip slides in, then comes apart into tokens
+    const d = at("start", 2.35 + (N - 1 - i) * 0.07), a = spring(t, d, { dur: 0.95, bounce: 0.22 }), lift = bump(t, d, 0.7);
+    const slide = 8.5 * (1 - spring(t, -0.75, { dur: 2.1, bounce: 0.06 }));
+    p = V3(lane(middle) + (i - middle) * 1.603 - slide, 0.018, 4.5).lerp(p, a);
+    p.y += 0.28 * lift;
+    yaw *= a;
+    tilt += 0.22 * lift;
+  }
+  p.z += 0.22 * bump(t, s - 0.35, 0.6);
+  const under = smooth(t, s, 1.15 * k), stand = smooth(t, s + 0.85 * k, 0.95 * k);
+  p.z = lerp(p.z, -1.45, under);
+  p.lerp(V3(lane(i), SLOT_Y, drawerZ(i, t) + 0.1), stand);
+  return { p, tilt: lerp(tilt, 0, stand), yaw: yaw * (1 - under) };
+}
+// The query card flies over the housing, and drops only when it is clear of the front (z 0.66).
+function queryPose(c, t) {
+  const { p, tilt, yaw } = cardPose(c.q, t), u = clamp(t - c.leave) - clamp((t - c.back) / 0.7);
+  p.z = lerp(p.z + 0.006, 0.66, smooth(u, 0.08, 0.57));
+  p.y = lerp(lerp(p.y, 2.45, smooth(u, 0, 0.45)), 1 + drift(t, c.q, 0.008), smooth(u, 0.56, 0.44));
+  return { p, tilt: tilt - 0.1 * smooth(u), yaw };
+}
+function carriageX(t) {
+  let from = LANES, x = lane(from) + 0.1;
+  cycles.forEach((c, j) => {
+    const to = N + j, start = j ? cycles[j - 1].press + 0.6 : c.leave - 0.2;
+    x += (lane(to) - lane(from)) * smooth(t, start, j ? 0.8 : 1.7);
+    from = to;
+  });
+  return x;
+}
+// 1 = the arm is out over the card. It draws back after each print, so it never hides the new word.
+const reach = (t) => cycles.reduce((sum, c, j) => sum + (j ? smooth(t, c.press - 0.75, 0.5) : 1) - smooth(t, c.press + 0.4, 0.5), 0);
+const pressed = (t) =>
+  cycles.reduce((sum, c) => sum + smooth(t, c.press, 0.26) - smooth(t, c.press + 0.36, 0.4) - 0.16 * bump(t, c.press - 0.28, 0.4), 0);
+
+/* Shots were framed for 5 + 2 tokens. For other counts, x follows the same token and the camera moves back or in. */
+const refit = (x) => {
+  const i = x / PITCH + 3;
+  return lane(i <= 4 ? (i * (N - 1)) / 4 : N - 1 + ((i - 4) * output.length) / 2);
+};
+const shot = (start, dur, span, pos, look, fov, aperture, focus) => {
+  const x = refit(look[0]), d = Math.max(0.85, span);
+  const [px, py, pz] = pos.map((v, k) => (v - look[k]) * d);
+  return [start, dur, x + px, look[1] + py, look[2] + pz, x, look[1], look[2], fov, aperture, refit(focus[0]), focus[1], focus[2]];
+};
+const prompt = N / 5, every = LANES / 7, final = cycles.at(-1);
+const camera = new T.PerspectiveCamera(40, W / H, 0.3, 70);
+const track = cameraTrack([
+  shot(0, 1, prompt, [-4.2, 4, 11.4], [-2.2, 0, 4.7], 38, 0.14, [-1.8, 0, 4.5]),
+  shot(at("start", 1.9), 2.2, prompt, [-2.7, 6.8, 11.4], [-2.05, 0.2, 1.1], 36, 0.1, [-2.1, 0, 3]),
+  shot(at("prefill"), 2.1, prompt, [-3.2, 6.2, 8.1], [-2, 1, -2], 40, 0.1, [-2.1, 1.5, -2.6]),
+  shot(at("attention", -1.6), 3.2, prompt, [3.6, 6.5, 7.6], [0.9, 1.35, -1.5], 40, 0.1, [2.1, 1.2, 0.6]),
+  shot(at("attention", 1.7), 1.2, prompt, [2.8, 6.6, 7.9], [0.35, 1.4, -1.7], 41, 0.07, [-0.5, 2, -3]),
+  shot(at("blend"), 2, prompt, [4.8, 6, 7], [1.5, 1.5, -1.3], 41, 0.05, [4.2, 2.2, 0]),
+  shot(at("decode", -1.1), 1.9, every, [3.2, 7.6, 11.9], [2.1, 0.3, 0.8], 38, 0.08, [4.2, 0.5, 2.2]),
+  ...(output.length > 1 ? [shot(cycles[1].leave - 0.6, 1.7, every, [3, 7.5, 11.7], [2, 0.5, 0.3], 38, 0.08, [4.2, 1.2, -1])] : []),
+  shot(final.leave - 0.9, 2.1, every, [2.7, 9, 12.8], [1.75, 0.85, -0.6], 39, 0.07, [2, 1.6, -2.4]),
+]);
+
+const tmp = V3(0, 0, 0), knob = (i) => V3(lane(i), DRAWER_Y - 0.55, CAB_Z + 0.3), mouth = (i) => V3(lane(i), 2.2, CAB_Z + 0.15);
+function pose(t) {
+  // The room falls back so that the beams and the values carry the frame.
+  const dim = smooth(t, at("attention", 0.8), 1.2) - 0.9 * smooth(t, at("decode", -0.4), 1.4);
+  light.dim(dim);
+  for (const [l, k] of lamps) l.intensity = k * (1 - 0.6 * dim);
+  ALL.forEach((_, i) => {
+    const s = ENTER[i], k = RATE[i], { p, tilt, yaw } = cardPose(i, t), dz = drawerZ(i, t);
+    drawers[i].g.position.z = dz;
+    cards[i].position.copy(p);
+    cards[i].rotation.set(tilt, 0, yaw);
+    const stored = spring(t, s + 1.95 * k, { dur: 0.5, bounce: 0.3 });
+    drawers[i].jewel.emissiveIntensity = 0.02 + 4.2 * stored * (1 + drift(t * 2, i, 0.06));
+    windows[i].emissiveIntensity =
+      0.05 + 6 * (smooth(t, s + 0.3 * k, 0.3 * k) - 0.97 * smooth(t, s + 0.8 * k, 0.7 * k)) + 0.05 * drift(t * 2, i);
+    tiles[i].forEach((g, j) => { // key and value leave the model and land in the drawer
+      const c = smooth(t, s + (0.62 + j * 0.07) * k, 0.85 * k), arc = Math.sin(PI * c), side = j ? 1 : -1;
+      g.position.set(lane(i) + side * 0.37, lerp(0.9, 0.92, c) + 2.35 * Math.sin(PI * Math.pow(c, 0.92)), lerp(0, dz - 0.75, c));
+      g.rotation.set(-0.55 * arc, -side * 0.35 * arc, 0);
+    });
+  });
+  blanks.forEach((blank, j) => {
+    const { position, rotation } = cards[N + j], printed = t > cycles[j].press + 0.28;
+    cards[N + j].visible = printed;
+    blank.visible = !printed;
+    blank.position.copy(position);
+    blank.rotation.copy(rotation);
+  });
+
+  car.position.x = carriageX(t);
+  arm.position.z = -1 + reach(t);
+  stamp.position.y = lerp(0.72, 0.035, pressed(t));
+  plates.forEach((m, i) => {
+    m.opacity = smooth(t, at("attention", 1.95) + i * 0.07, 0.5) * (1 - smooth(t, at("decode", -0.65), 0.5));
+  });
+  const now = cycles.find((c) => t < c.press + 0.6), drain = 1 - smooth(t, now.press + 0.05, 0.5);
+  vial.set(now.w.map((_, i) => now.values.arrived(i, t) * drain), INK, now.blended, smooth(t, now.mix, now.mixing));
+  const funnel = V3(car.position.x, vial.group.position.y + vial.mouth, 0);
+  for (const c of cycles) {
+    const { p, tilt, yaw } = queryPose(c, t), up = spring(t, c.leave + 0.6, { dur: 0.55, bounce: 0.2 }) * (1 - smooth(t, c.back - 0.35, 0.35));
+    c.card.visible = t > c.leave - 0.01;
+    c.card.position.copy(p);
+    c.card.rotation.set(tilt, 0, yaw);
+    c.tile.visible = up > 0.001;
+    c.tile.position.copy(p).add(tmp.set(0, 0.74 * up, -0.09));
+    c.tile.rotation.x = tilt;
+    // Beams end at the drawer knobs: from there to the query they stay below every printed word.
+    c.shafts.forEach((shaft, i) => {
+      const grow = smooth(t, c.beams + (c.q - i) * 0.07, 0.5), opacity = (1 - smooth(t, c.off, 0.6)) * (1 + drift(t * 2, i, 0.08));
+      shaft.set(c.tile.position, knob(i), { grow, weight: c.w[i], opacity, t });
+    });
+    c.values.update(t, mouth, funnel);
+  }
+  motes(t);
+
+  const [x, y, z, lx, ly, lz, fov, aperture, fx, fy, fz] = track(t);
+  camera.position.set(x + drift(t * 0.7, 1, 0.045), y + drift(t * 0.6, 2, 0.035), z - t * 0.012);
+  camera.lookAt(lx + drift(t * 0.8, 3, 0.015), ly + drift(t * 0.7, 4, 0.012), lz);
+  camera.updateMatrixWorld();
+  const focus = Math.max(1, tmp.set(fx, fy, fz).sub(camera.position).dot(camera.getWorldDirection(V3(0, 0, 0))));
+  return { fov, aperture, focus };
+}
+
+/* ---------- captions ---------- */
+function text(label, start, end, room) {
+  const e = document.createElement("div");
+  e.className = "caption";
+  e.style.fontFamily = SPOKEN;
+  label.split("*").forEach((part, i) => {
+    const run = document.createElement(i % 2 ? "b" : "span");
+    run.textContent = say(part);
+    e.append(run);
+  });
+  overlay.append(e);
+  fitWidth(e, room);
+  return { e, start, end };
+}
+function fitWidth(e, room) {
+  const size = parseFloat(getComputedStyle(e).fontSize), width = e.offsetWidth;
+  if (width > room) e.style.fontSize = `${(size * room) / width}px`;
+}
+const cache = document.getElementById("cache");
+cache.style.fontFamily = SPOKEN;
+cache.firstElementChild.textContent = labels.cache;
+fitWidth(cache.firstElementChild, 440);
+const count = odometer(document.getElementById("count"), LANES);
+const room = 1920 - 2 * 112 - 60 - cache.offsetWidth;
+const captions = [
+  text(marked.tokens, at("start", 0.5), at("prefill", -0.4), 1696),
+  text(marked.prefill, at("prefill"), at("attention", -0.2), room),
+  text(marked.attention, at("attention", 0.3), at("decode", -0.3), 1696),
+  text(marked.decode, at("decode", 0.1), Infinity, room),
+];
+const { e: note } = text(marked.weights, 0, 0, 1200);
+note.id = "note";
+
+function overlayAt(t) {
+  for (const { e, start, end } of captions) {
+    const i = smooth(t, start, 0.6), o = smooth(t, end, 0.45);
+    e.style.opacity = i * (1 - o);
+    e.style.transform = `translateY(${(1 - i) * 26 - o * 20}px)`;
+  }
+  const p = V3(lane(middle), 3.62, CAB_Z).project(camera);
+  note.style.left = `${(p.x * 0.5 + 0.5) * 1920}px`;
+  note.style.top = `${(0.5 - p.y * 0.5) * 1080}px`;
+  note.style.transform = "translate(-50%, -50%)";
+  note.style.opacity = smooth(t, at("attention", 2.3), 0.6) * (1 - smooth(t, at("decode", -0.8), 0.4));
+  count(ENTER.reduce((n, s, i) => n + smooth(t, s + 1.85 * RATE[i], 0.4), 0));
+  const c = smooth(t, at("prefill", 0.6), 0.6) - smooth(t, at("attention"), 0.6) + smooth(t, at("decode", 0.6), 0.6);
+  cache.style.opacity = c;
+  cache.style.transform = `translateY(${(1 - c) * 26}px)`;
+}
+
+const lens = accumulate(renderer, scene, camera, { width: W, height: H, lights: light, samples: params.samples });
+const grade = filmGrade(renderer, { width: W, height: H });
+window.scene = {
+  // The room keeps drifting after the last beat, so a layer longer than the story does not freeze.
+  duration: 600,
+  seek(t) {
+    grade(lens(t, pose), t);
+    overlayAt(t);
+  },
+};
+</script>

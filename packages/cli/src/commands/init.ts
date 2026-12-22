@@ -1,12 +1,12 @@
 // `claudevid init` (spec.md FR1/AC1). Scaffolds claudevid.config.json, .claudevid/.gitignore, and
-// specs/example.json in the current directory. Refuses to overwrite an existing
+// specs/example.json in the current directory, plus specs/attention.json with its scene page in each style. Refuses to overwrite an existing
 // claudevid.config.json unless --force (mirrors tools/motion-preview's no-clobber pattern).
 
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve } from "node:path";
 
-import { ArgError, hasFlag } from "../args.js";
+import { ArgError, SCENE_STYLES, hasFlag } from "../args.js";
 
 export interface InitOptions {
   force?: boolean;
@@ -26,28 +26,32 @@ export interface InitDeps {
 // below; tests supply their own fakes keyed by these same names).
 const CONFIG_TEMPLATE = "claudevid.config.json";
 const EXAMPLE_SPEC_TEMPLATE = "example-spec.json";
+const STYLED_SPEC_TEMPLATE = "scenes/attention-3d.json";
 
 /**
  * Pure scaffolding logic, testable with fully injected fakes (no real disk I/O). Throws an
- * `ArgError` and writes nothing if `claudevid.config.json` already exists under `deps.cwd` and
+ * `ArgError` and writes nothing if any file it would write already exists under `deps.cwd` and
  * `opts.force` is not set.
  */
 export function runInit(opts: InitOptions, deps: InitDeps): void {
-  const configPath = join(deps.cwd, "claudevid.config.json");
-  if (!opts.force && deps.exists(configPath)) {
-    throw new ArgError(`refusing to overwrite existing "${configPath}" without --force`);
+  const files: [target: string, template: string][] = [
+    ["claudevid.config.json", CONFIG_TEMPLATE],
+    ["specs/example.json", EXAMPLE_SPEC_TEMPLATE],
+    // One animated spec with its page in every style, so `--style` works from the start.
+    ["specs/attention.json", STYLED_SPEC_TEMPLATE],
+    ...SCENE_STYLES.map((style): [string, string] => [`specs/attention-${style}.html`, `scenes/attention-${style}.html`]),
+  ];
+  const taken = files.map(([target]) => join(deps.cwd, target)).filter((path) => deps.exists(path));
+  if (!opts.force && taken.length > 0) {
+    throw new ArgError(`refusing to overwrite existing ${taken.map((path) => `"${path}"`).join(", ")} without --force`);
   }
-
-  const configContent = deps.readFile(CONFIG_TEMPLATE);
-  const exampleSpecContent = deps.readFile(EXAMPLE_SPEC_TEMPLATE);
-
-  deps.writeFile(configPath, configContent);
+  const contents = files.map(([target, template]) => [join(deps.cwd, target), deps.readFile(template)] as const);
 
   deps.mkdir(join(deps.cwd, ".claudevid"));
   deps.writeFile(join(deps.cwd, ".claudevid", ".gitignore"), "*\n");
 
   deps.mkdir(join(deps.cwd, "specs"));
-  deps.writeFile(join(deps.cwd, "specs", "example.json"), exampleSpecContent);
+  for (const [target, content] of contents) deps.writeFile(target, content);
 }
 
 /** Locates the `templates/` directory relative to this bundle's own installed location — never

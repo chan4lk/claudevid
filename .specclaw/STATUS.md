@@ -1,7 +1,7 @@
 # 🦞 SpecClaw Dashboard
 
 **Project:** claudevid
-**Last Updated:** 2026-09-16 02:20 UTC
+**Last Updated:** 2026-12-22 06:16 UTC
 
 ## Active Changes
 
@@ -22,7 +22,8 @@
 
 ## Pending Proposals
 
-_None._
+
+- 📋 **014-scene-layer** ▣ — proposal ready, awaiting planning
 
 ## Recently Completed
 

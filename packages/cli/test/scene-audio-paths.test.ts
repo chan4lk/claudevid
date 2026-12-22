@@ -215,3 +215,33 @@ describe("resolveSceneAudioPaths (FR6/AC6)", () => {
     }
   });
 });
+
+describe("scene layer paths", () => {
+  const sceneLayer = (src: string) => ({ type: "scene", src, width: 10, height: 10 });
+  const resolve = (layers: unknown[]) =>
+    resolveSceneAudioPaths(makeSpec([{ id: "a", duration: 1, layers } as unknown as VideoSpec["scenes"][number]]), {
+      specDir: "/deck",
+      audioRoot: "/audio",
+      ...makeFakeFs({
+        realpaths: { "/deck": "/deck", "/audio": "/audio", "/deck/a.html": "/deck/a.html", "/deck/link.html": "/etc/x.html" },
+        files: new Set(["/deck/a.html", "/etc/x.html"]),
+      }),
+    });
+
+  it("resolves layers and grouped layers against the spec folder", () => {
+    const result = resolve([sceneLayer("a.html"), { type: "group", id: "g", children: [sceneLayer("a.html")] }]);
+    expect(JSON.stringify(result).match(/"src":"\/deck\/a\.html"/g)).toHaveLength(2);
+  });
+
+  it.each([
+    ["missing.html", /not found/],
+    ["link.html", /outside the allowed root/],
+  ])("names the pointer for %s", (src, message) => {
+    const result = resolve([sceneLayer(src)]);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.diagnostics[0]!.path).toBe("/scenes/0/layers/0/src");
+      expect(result.diagnostics[0]!.message).toMatch(message);
+    }
+  });
+});

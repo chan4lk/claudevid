@@ -1,0 +1,6 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#000}#b{position:absolute;top:0;width:40px;height:90px;background:#fff}</style><div id="b"></div>
+<script type="module">
+import { clamp } from "claudevid/motion";
+const speed = sceneInput.params.speed ?? 40;
+window.scene = { duration: 2, seek(t) { b.style.left = clamp(t, 0, 9) * speed + "px"; } };
+</script>

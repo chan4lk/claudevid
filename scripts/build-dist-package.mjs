@@ -36,6 +36,7 @@ const TYPED_PACKAGES = [
   "audio",
   "layer-code",
   "layer-captions",
+  "layer-scene",
 ];
 
 const PKG_VERSION = "0.1.0";
@@ -113,6 +114,9 @@ fs.writeFileSync(facade, rewriteSpecifiers(fs.readFileSync(facade, "utf8"), "./t
 // `claudevid init` scaffolds from these; init.ts probes `<pkg>/templates` first.
 copyDir(path.join(ROOT, "templates"), path.join(OUT, "templates"));
 
+// Browser modules that scene pages import; the bundle looks for them at `../lib`.
+copyDir(path.join(ROOT, "packages/layer-scene/lib"), path.join(OUT, "lib"));
+
 // The Claude Code skill, copied verbatim — its scripts already resolve the CLI through Node
 // resolution, so they work unchanged once this package is a dependency of the host project.
 copyDir(SKILL_SRC, path.join(OUT, "skill"), (name) => name === ".claudevid");
@@ -139,7 +143,7 @@ fs.writeFileSync(
         "./skill": "./skill/SKILL.md",
         "./package.json": "./package.json",
       },
-      files: ["dist", "templates", "skill", "README.md"],
+      files: ["dist", "lib", "templates", "skill", "README.md"],
       engines: { node: ">=22" },
       dependencies,
     },
@@ -167,6 +171,8 @@ npm install /path/to/claudevid-${PKG_VERSION}.tgz
 
 - **Node >= 22**
 - **FFmpeg on \`PATH\`** — not bundled. \`brew install ffmpeg\`, or your platform's equivalent.
+- **Google Chrome**, only for videos with a \`scene\` layer. Set \`CLAUDEVID_CHROME\` to use another
+  Chromium binary.
 - **Native build scripts must be allowed.** \`@napi-rs/canvas\` and \`onnxruntime-node\` ship
   native binaries. pnpm blocks their install scripts by default; if rendering fails at load with
   \`listSupportedBackends is not a function\` or a missing \`.node\` binding, run:
@@ -213,6 +219,7 @@ npx claudevid init                                   # scaffold config + example
 npx claudevid validate spec.json                     # JSON-pointer diagnostics, exit 1 on failure
 npx claudevid preview spec.json --sheet sheet.png    # contact sheet of N frames
 npx claudevid render spec.json --out video.mp4       # full render (add --captions for subtitles)
+npx claudevid check-motion video.mp4                 # share of the video that stands still
 \`\`\`
 
 \`render\` prints nothing until it finishes — see Known issues.
@@ -229,7 +236,7 @@ await renderVideo(parsed.spec, { profileName: "final", outputPath: "video.mp4" }
 \`\`\`
 
 \`@claudevid/core\`'s API is re-exported flat; the other packages are namespaced to avoid
-collisions (\`motion\`, \`renderer\`, \`encoder\`, \`audio\`, \`layerCode\`, \`layerCaptions\`).
+collisions (\`motion\`, \`renderer\`, \`encoder\`, \`audio\`, \`layerCode\`, \`layerCaptions\`, \`layerScene\`).
 
 ## Claude Code skill
 
@@ -255,9 +262,6 @@ they work from any directory depth once \`claudevid\` is installed.
 - \`render\` emits no progress output at all until it completes. On a two-minute 1080p video
   that is several minutes of silence. \`pipe.onProgress\` exists internally but is not wired to
   the CLI.
-- If a layer fails mid-render (for example a \`code\` block too tall for its \`height\`), the
-  FFmpeg child is left alive and blocked on \`read()\` rather than the process failing loudly.
-  Validate first, and check for \`code block has N lines, but only M fit\` diagnostics.
 `,
 );
 

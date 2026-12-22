@@ -1,7 +1,13 @@
-// `claudevid validate` tests (spec.md FR2/AC2). No filesystem access — `readFile` is an injected
-// fake, following tools/motion-preview's dependency-injection test style (see test/config.test.ts).
+// `claudevid validate` tests (spec.md FR2/AC2). `readFile` is an injected fake; only the scene
+// layer block at the end touches a real folder, following tools/motion-preview's dependency-injection test style (see test/config.test.ts).
 
-import { describe, expect, it, vi } from "vitest";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { afterAll, describe, expect, it, vi } from "vitest";
+
+import "@claudevid/layer-scene";
 
 import { runValidate } from "../src/commands/validate.js";
 import type { resolveSceneAudioPaths as ResolveSceneAudioPaths } from "../src/scene-audio-paths.js";
@@ -153,5 +159,27 @@ describe("runValidate (FR2/AC2)", () => {
     runValidate("spec.json", { readFile: () => VALID_SPEC, resolveSceneAudioPaths }, { audioRoot: "/audio" });
 
     expect(resolveSceneAudioPaths.mock.calls[0]![1]).toMatchObject({ audioRoot: "/audio" });
+  });
+});
+
+describe("runValidate with a scene layer on a real disk (AC2)", () => {
+  const root = mkdtempSync(join(tmpdir(), "validate-scene-"));
+  const deck = join(root, "deck");
+  mkdirSync(deck);
+  writeFileSync(join(root, "outside.html"), "");
+  writeFileSync(join(deck, "inside.html"), "");
+  symlinkSync(join(root, "outside.html"), join(deck, "link.html"));
+  afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+  it.each([
+    ["inside.html", true, /1 scene/],
+    ["missing.html", false, /^\/scenes\/0\/layers\/0\/src: scene file not found/],
+    ["link.html", false, /^\/scenes\/0\/layers\/0\/src: scene file is outside/],
+  ])("%s", (src, ok, message) => {
+    const layers = [{ type: "scene", src, width: 10, height: 10 }];
+    const spec = { version: 1, width: 10, height: 10, fps: 10, scenes: [{ id: "a", duration: 1, layers }] };
+    const result = runValidate(join(deck, "spec.json"), { readFile: () => JSON.stringify(spec) });
+    expect(result.ok).toBe(ok);
+    expect(result.message).toMatch(message);
   });
 });

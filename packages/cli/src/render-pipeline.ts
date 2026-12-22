@@ -38,6 +38,7 @@ import {
   type CodeLayer,
   type CompiledCodeLayer,
 } from "@claudevid/layer-code";
+import { prepareSceneLayers } from "@claudevid/layer-scene";
 
 type Scene = VideoSpec["scenes"][number];
 type NarrationBlock = NonNullable<Scene["narration"]>[number];
@@ -528,6 +529,8 @@ export async function runRenderPipeline(
   const renderer = createRendererFn(spec.width, spec.height);
   const frameBuffer = createFrameBuffer(spec.width, spec.height);
   const tempRun = createTempRun();
+  const sceneLayers = prepareSceneLayers(timeline, spec.fps);
+  let pipe: ReturnType<typeof createEncodePipe> | undefined;
 
   try {
     // Step D (needs tempRun.dir, so it happens inside this try so a failure still cleans up)
@@ -535,7 +538,7 @@ export async function runRenderPipeline(
 
     const silentVideoPath = hasVoice ? path.join(tempRun.dir, "silent-video.mp4") : opts.outputPath;
 
-    const pipe = createEncodePipeFn({
+    pipe = createEncodePipeFn({
       profileName: opts.profileName,
       geometry: { width: spec.width, height: spec.height, fps: spec.fps },
       outputPath: silentVideoPath,
@@ -562,8 +565,13 @@ export async function runRenderPipeline(
       const argv = buildAudioGraphArgvFn({ tracks: [track], outputDurationSeconds: timeline.frameCount / spec.fps });
       await muxOutputFn({ silentVideoPath, audioGraphArgv: argv, outputPath: opts.outputPath, force: opts.force });
     }
+  } catch (err) {
+    // A failed frame leaves FFmpeg waiting on stdin, which would keep this process alive.
+    await pipe?.cancel().catch(() => {}); // the first error is the one to report
+    throw err;
   } finally {
     renderer.dispose();
+    await sceneLayers.dispose();
     await tempRun.cleanup();
   }
 

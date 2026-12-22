@@ -18,6 +18,7 @@ export * as encoder from "@claudevid/encoder-ffmpeg";
 export * as audio from "@claudevid/audio";
 export * as layerCode from "@claudevid/layer-code";
 export * as layerCaptions from "@claudevid/layer-captions";
+export * as layerScene from "@claudevid/layer-scene";
 
 // Importing these two for their `registerLayer`/`registerPainter` side effects is what makes a
 // `type: "code"` / `type: "captions"` layer parse and paint (see `cli.ts`'s own header note).
@@ -25,6 +26,7 @@ export * as layerCaptions from "@claudevid/layer-captions";
 // import time, exactly as they do for the CLI.
 import "@claudevid/layer-code";
 import "@claudevid/layer-captions";
+import "@claudevid/layer-scene";
 
 /** The whole pipeline in one call: narration synthesis, timeline compilation, motion and
  * `code`-layer compilation, frame rendering, encoding, and the audio mux. This is what

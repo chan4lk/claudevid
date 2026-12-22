@@ -1,0 +1,8 @@
+<!doctype html><script type="module">
+import * as THREE from "three";
+const renderer = new THREE.WebGLRenderer(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera();
+scene.add(new THREE.Mesh(new THREE.PlaneGeometry(), new THREE.ShaderMaterial({ fragmentShader: "void main() { nonsense }" })));
+camera.position.z = 2;
+renderer.render(scene, camera);
+window.scene = { duration: 1, seek() {} };
+</script>

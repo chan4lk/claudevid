@@ -19,6 +19,8 @@ const THIRD_PARTY = [
   /^@huggingface\/transformers(\/|$)/,
   /^@napi-rs\/canvas(\/|$)/,
   /^@fontsource\//,
+  /^playwright-core(\/|$)/,
+  /^three(\/|$)/,
   /^shiki(\/|$)/, // subpath imports (shiki/langs/*.mjs, shiki/themes/*.mjs) must stay external too
   /^zod(-to-json-schema)?(\/|$)/,
   /^@anthropic-ai\/sdk(\/|$)/,

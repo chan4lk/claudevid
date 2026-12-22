@@ -5,6 +5,7 @@
 // silently fail to render (see each package's own `src/index.ts` header comment).
 import "@claudevid/layer-code";
 import "@claudevid/layer-captions";
+import "@claudevid/layer-scene";
 
 import { ArgError } from "./args.js";
 import { runInitFromCli } from "./commands/init.js";
@@ -14,6 +15,7 @@ import { runRenderFromCli } from "./commands/render.js";
 import { runGenerateFromCli } from "./commands/generate.js";
 import { runBatchFromCli } from "./commands/batch.js";
 import { runModelsInstallFromCli } from "./commands/models.js";
+import { runCheckMotionFromCli } from "./commands/check-motion.js";
 import { runBenchFromCli } from "./commands/bench.js";
 
 const USAGE = `Usage: claudevid <command> [options]
@@ -23,8 +25,10 @@ Commands:
   validate <spec>                validate a VideoSpec JSON file
   preview <spec>                 render a contact-sheet preview
   render <spec> --out <file>     render a spec to a video file
+                                 (preview and render take --style 3d|cartoon|realistic)
   generate <prompt>              generate a VideoSpec from a prompt
   batch <dir>                    render every spec in a directory
+  check-motion <video>           report how much of a video stands still
   models install                 install local TTS/ASR models
   bench                          run the render/encode benchmark`;
 
@@ -49,6 +53,9 @@ async function main(): Promise<void> {
       return;
     case "batch":
       await runBatchFromCli(process.argv.slice(3));
+      return;
+    case "check-motion":
+      await runCheckMotionFromCli(process.argv.slice(3));
       return;
     case "models":
       if (process.argv[3] === "install") {

@@ -1,0 +1,91 @@
+{
+ "counts": {
+  "blocker": 0,
+  "major": 1,
+  "minor": 1
+ },
+ "escalated": [],
+ "files": [
+  "packages/layer-scene/src/browser.ts",
+  "packages/layer-scene/src/render.ts",
+  "packages/layer-scene/test/browser.live.test.ts",
+  "packages/layer-scene/test/fixtures/scene/bad-utf8.html",
+  "packages/layer-scene/test/render.test.ts"
+ ],
+ "final": false,
+ "findings": [
+  {
+   "class": "other",
+   "file": "packages/layer-scene/src/browser.ts",
+   "fp": "87b46226c23f",
+   "in_delta": true,
+   "line": 197,
+   "message": "The new WebSocket refusal (`refused.push` in `routeWebSocket`) ships with no test. The added rows cover only a bad escape and EACCES. Add table rows that drive the real handler through at least three variants, for example a `ws:` socket opened at load, a `wss:` socket, and one opened inside `seek()`. Each should assert a SceneError naming the blocked URL.",
+   "original_severity": "major",
+   "pass": "review",
+   "pre_existing": false,
+   "rule": "B2",
+   "scenario": "Delete the `refused.push(...)` line. A page that runs `new WebSocket('wss://example.com/feed')` and ignores the close then renders and reports success without the data, and none of the tests added or shown in this diff fails.",
+   "severity": "major",
+   "unclassified": false
+  },
+  {
+   "class": "other",
+   "file": "packages/layer-scene/src/render.ts",
+   "fp": "91bc9ded2151",
+   "in_delta": true,
+   "line": 127,
+   "message": "`dispose()` is not safe to call twice now that it deletes entries from the process-wide `painters` map. A repeated dispose from an earlier render removes the painters a later render registered on the same timeline, which also lets a third prepare through. Keep a `disposed` flag and return early.",
+   "original_severity": "minor",
+   "pass": "review",
+   "pre_existing": false,
+   "rule": "B12",
+   "scenario": "a = prepare(t); await a.dispose(); b = prepare(t); await a.dispose(). b's painters are now gone while b is still active.",
+   "severity": "minor",
+   "unclassified": false
+  }
+ ],
+ "fix_proof": {
+  "base": "9417dbfa6af1353100b07e2f27f135113513b7a6",
+  "mode": "warn",
+  "reason": "no review.test_command configured, so no test could prove the fix",
+  "status": "not_proven",
+  "tests": []
+ },
+ "head": "8d0690aac4913f87f7b27e623a350daa15332909",
+ "impact": [
+  ".claude/skills/video-generator/examples/tutorial.json",
+  "packages/audio/src/cache.ts",
+  "packages/audio/src/models-migration.ts",
+  "packages/audio/src/mux.ts",
+  "packages/claude/examples/tutorial.json",
+  "packages/claude/src/prompts/build-director-prompt.ts",
+  "packages/claude/test/chapters.test.ts",
+  "packages/cli/src/render-pipeline.ts",
+  "packages/core/src/timeline.ts",
+  "packages/encoder-ffmpeg/src/pipe.ts",
+  "packages/layer-code/src/animations.ts",
+  "packages/layer-code/test/animations.test.ts",
+  "packages/layer-scene/lib/realistic.js",
+  "packages/layer-scene/lib/stage3d.js",
+  "packages/layer-scene/src/schema.ts",
+  "packages/layer-scene/test/examples.live.test.ts",
+  "packages/motion/test/compile.test.ts",
+  "specs/repo-tour.json",
+  "templates/scenes/attention-3d.html",
+  "templates/scenes/attention-3d.json"
+ ],
+ "model": "sonnet",
+ "passes": [
+  "review"
+ ],
+ "prompt_chars": 25237,
+ "round": 3,
+ "since": "33e9a5fa3597cd4ff826426c9dc933f9c822fb67",
+ "status": "open",
+ "system_chars": 9470,
+ "tier": "review",
+ "tools": "",
+ "ts_end": 1797921790,
+ "ts_start": 1797921769
+}
