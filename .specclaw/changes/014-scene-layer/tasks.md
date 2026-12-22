@@ -30,8 +30,8 @@ Each task commits only its own files, by exact path. Tests run with `npx pnpm@10
 
 ### Wave 3 — Ship 3D
 
-- [ ] `T4` — Director prompt, schema, skill docs (AC15)
-  - Files: `packages/claude/src/prompts/build-director-prompt.ts`, `.claude/skills/video-generator/SKILL.md`
+- [x] `T4` — Director prompt, schema, skill docs (AC15)
+  - Files: `packages/claude`, `.claude/skills/video-generator`, `pnpm-lock.yaml`
   - Depends: `T2`
   - Kind: docs
   - Context: 40000

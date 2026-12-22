@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { exportCatalogue } from "@claudevid/motion";
 import { BUNDLED_LANGS, BUNDLED_THEMES } from "@claudevid/layer-code";
+import "@claudevid/layer-scene"; // registers `scene`, so the schema describes it
 import { generateJsonSchema } from "@claudevid/core";
 import { buildDirectorPrompt } from "../src/prompts/build-director-prompt.js";
 import type { BrandKitConfig } from "../src/config-schema.js";

@@ -74,6 +74,51 @@ node scripts/render.mts <spec-file> --out <output.mp4>
 Each script forwards its argv verbatim to the built CLI's `validate`/`render` command and exits
 with that command's exit code. Always validate a spec before rendering it.
 
+## Scene layers: cartoon, 3D and realistic animation
+
+A `scene` layer plays a local HTML page as footage. Use it when an idea needs a moving picture
+rather than text on a slide:
+
+```json
+{ "type": "scene", "src": "attention-3d.html", "x": 0, "y": 0, "width": 1920, "height": 1080,
+  "blur": 2, "params": { "tokens": ["The", "cat", "sat"] }, "cues": { "attention": 9.5 } }
+```
+
+It needs Google Chrome on the machine (or `CLAUDEVID_CHROME=<path to a Chromium binary>`).
+
+**Start from an example.** The package's `templates/scenes/` folder holds the same explanation
+(prefill, attention, decode) in each style. Copy the `.html` and `.json` pair beside your spec and
+change `params` and `cues`. For a new subject, build a page from the same kit:
+
+| Import | Style |
+|---|---|
+| `claudevid/stage3d` | stylized 3D |
+| `claudevid/cartoon` | 2D characters |
+| `claudevid/realistic` | realistic materials and light; the slowest to render |
+| `claudevid/motion` | easing, springs and seeded noise, for any style |
+| `three`, `three/addons/…` | Three.js itself |
+
+**The page's contract.** Set `window.scene = { duration, ready?, seek(t) }`. `seek(t)` draws the
+picture at `t` seconds and must depend on `t` alone: several copies of the page render different
+frames at the same time. So use no timers, `requestAnimationFrame`, CSS transitions, `Date.now()`
+or `Math.random()`. `ready` is an optional promise for fonts and textures. Read
+`window.sceneInput.params` and `window.sceneInput.cues` for the layer's values.
+
+**Limits.** The page reaches only files in its own folder, never the network, so keep fonts and
+images beside it. `src` must sit under the spec's folder. An error in the page stops the render and
+names the page.
+
+**What makes it good.** Use 60 fps and `blur: 2`. Keep something moving at all times, ease camera
+moves over about 2 seconds, dim what is not being explained, move objects instead of swapping them,
+and give each role one colour throughout. Take cue times from the measured narration. Then look at
+`preview --sheet`, and check the finished video:
+
+```bash
+claudevid check-motion video.mp4 --max-frozen 5
+```
+
+It reports how much of the video stands still and exits 1 above the limit (default 10%).
+
 ## Captions are never hand-authored
 
 Do not emit a layer with `"type": "captions"` when writing a `VideoSpec` by hand or via Claude

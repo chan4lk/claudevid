@@ -680,6 +680,121 @@
                         "height"
                       ],
                       "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "x": {
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "string",
+                              "const": "center"
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^-?\\d+(\\.\\d+)?%$"
+                            }
+                          ]
+                        },
+                        "y": {
+                          "$ref": "#/definitions/VideoSpec/properties/scenes/items/properties/layers/items/anyOf/5/properties/x"
+                        },
+                        "start": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "duration": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "animation": {
+                          "type": "object",
+                          "properties": {
+                            "enter": {
+                              "type": "string"
+                            },
+                            "exit": {
+                              "type": "string"
+                            },
+                            "duration": {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            "delay": {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            "easing": {
+                              "type": "string"
+                            },
+                            "stagger": {
+                              "type": "object",
+                              "properties": {
+                                "each": {
+                                  "type": "number",
+                                  "exclusiveMinimum": 0
+                                },
+                                "from": {
+                                  "type": "string",
+                                  "enum": [
+                                    "first",
+                                    "center",
+                                    "last",
+                                    "random"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "each"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        "type": {
+                          "type": "string",
+                          "const": "scene"
+                        },
+                        "src": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "width": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0
+                        },
+                        "height": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0
+                        },
+                        "params": {
+                          "type": "object",
+                          "additionalProperties": {}
+                        },
+                        "cues": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "number",
+                            "minimum": 0
+                          }
+                        },
+                        "blur": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 8
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "src",
+                        "width",
+                        "height"
+                      ],
+                      "additionalProperties": false
                     }
                   ]
                 }
