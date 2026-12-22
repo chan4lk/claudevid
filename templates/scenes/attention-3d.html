@@ -1,0 +1,166 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Prefill, attention and decode in stylized 3D</title>
+<script type="module">
+import * as T from "three";
+import { clamp, lerp, smooth, spring, drift } from "claudevid/motion";
+import {
+  TOKEN_COLORS, attentionFan, blendOrb, box, bump, cacheRack, cameraPath, clay, clayStudio, layerStack, mixColors, rollingCaption, token,
+} from "claudevid/stage3d";
+
+// ---------- input ----------
+const { params = {}, cues = {} } = window.sceneInput ?? {};
+const { tokens = ["The", "cat", "sat", "on", "the"], output = ["mat", "."], fontFamily } = params;
+const weights = params.weights ?? (tokens.length === 5 ? [0.05, 0.3, 0.3, 0.25, 0.1] : tokens.map(() => 1 / tokens.length));
+const labels = {
+  intro: "Words become tokens", prefill: "Prefill: all at once", attention: "“{token}” asks every key", blend: "Values blend by weight",
+  decode: "Decode: one at a time", cache: "KV cache", model: "model", exampleWeights: "example weights", ...params.labels,
+};
+const n = tokens.length, words = [...tokens, ...output], last = n - 1;
+if (n < 3 || n > 8) throw new Error(`params.tokens needs 3 to 8 words, got ${n}`);
+if (output.length < 1) throw new Error("params.output needs at least 1 word");
+if (weights.length !== n) throw new Error(`params.weights has ${weights.length} numbers for ${n} tokens`);
+const sum = weights.reduce((a, b) => a + b, 0);
+if (!(Math.abs(sum - 1) <= 0.01)) throw new Error(`params.weights must sum to 1, got ${sum}`);
+
+// Each beat needs this long before the next can begin. A cue that is not given keeps its usual gap to the one before.
+const at = {}; let before = 0;
+for (const [name, gap, least] of [["prefill", 5, 4], ["attention", 4.4, 4], ["blend", 3.7, 3.4], ["decode", 3.1, 2.9]]) {
+  at[name] = cues[name] ?? before + gap;
+  if (at[name] < before + least - 1e-6) throw new Error(`cues.${name} is ${at[name]} s, but must be at least ${(before + least).toFixed(2)} s`);
+  before = at[name];
+}
+const CYCLE = 3.05, firstLanding = at.decode + 1.7, END = firstLanding + output.length * CYCLE;
+
+// ---------- story: who asks, when, and with which weights ----------
+const fans = [{ q: last, w: weights, ask: at.attention + 1.7, askFor: 0.9, swell: at.attention + 2.9, flow: at.blend + 0.3, stir: at.blend + 1.9, drain: at.blend + 2.35, drainFor: 0.55, go: at.decode, land: firstLanding, size: 0.62 }];
+output.forEach((_, k) => {
+  const L = firstLanding + k * CYCLE, end = k === output.length - 1;
+  // Illustrative: the same weights leaned towards recent words, plus a share for the newest.
+  const leaned = fans[k].w.map((w, i) => w * (i + 1) ** 0.8), total = leaned.reduce((a, b) => a + b, 0);
+  fans.push({ q: n + k, w: [...leaned.map((w) => (0.88 * w) / total), 0.12], ask: L + 1.35, askFor: 0.35, swell: L + 1.55, flow: L + 1.6, stir: L + 2, drain: L + 2.05, drainFor: 0.3, ...(!end && { go: L + 2.35, land: L + CYCLE }), size: 0.58 });
+});
+const colors = TOKEN_COLORS.slice(0, n).map((c) => new T.Color(c));
+for (const f of fans) if (f.land) colors.push(mixColors(colors, f.w)); // a new token wears the colour of the blend that made it
+const launch = words.map((_, i) => (i < n ? at.prefill + 0.3 + i * 0.05 : fans[i - n].land + 0.35)), rise = words.map((_, i) => (i < n ? 2.5 : 0.95));
+const stored = words.map((_, i) => launch[i] + rise[i] - 0.05);
+
+// ---------- set: one column per token, flow goes up ----------
+await Promise.all([...document.fonts].map((face) => face.load())); // labels are drawn once, so a page font must be there first
+const X = words.map((_, i) => (i - (words.length - 1) / 2) * 1.5), mid = (X[0] + X[last]) / 2, TRAY = { y: 0.86, z: 2.6 }, GAP = 4.35;
+const studio = clayStudio({ fontFamily }), { scene } = studio, wide = X.at(-1) - X[0];
+studio.contactShadow(wide + 5.5, 3.6, TRAY.z); studio.contactShadow(wide + 7, 5.5);
+box(scene, [wide + 2.3, 0.24, 1.75], 0.11, clay("#f4dfc6"), 0, 0.12, TRAY.z);
+for (const x of X) box(scene, [1.32, 0.06, 1.32], 0.03, clay("#d9bfa4"), x, 0.235, TRAY.z);
+const model = layerStack(studio, { x: X, colors, layers: [1.95, 2.5, 3.05, 3.6], title: labels.model });
+const cache = cacheRack(studio, { x: X, words, colors, title: labels.cache });
+
+// ---------- actors ----------
+const blocks = words.map((word, i) => token(studio, { word, color: colors[i] })), pale = new T.Color("#f6e6d2");
+const riders = words.map((word, i) => token(studio, { word, color: colors[i], size: 0.96, em: 0.5, glow: 0.22, throughGlass: true }));
+const caret = box(scene, [0.09, 1.55, 1.45], 0.04, new T.MeshStandardMaterial({ color: "#fff", emissive: "#ffe2a8", emissiveIntensity: 2.2 })); caret.castShadow = false;
+for (const f of fans) {
+  const main = f.q === last;
+  f.at = main ? new T.Vector3(mid, GAP, 1) : new T.Vector3(X[f.q], GAP, 0.55);
+  f.fan = attentionFan(studio, {
+    from: f.at.clone().setY(GAP + 0.3), to: f.w.map((_, i) => new T.Vector3(X[i], cache.lip, 0.15)), colors, weights: f.w, times: f,
+    stagger: main ? 0.06 : 0.02, percents: main, note: labels.exampleWeights, noteAt: f.at.clone().add(new T.Vector3(main ? 2.9 : -3, -0.1, 0.6)),
+  });
+  if (f.land) f.orb = blendOrb(studio, { colors, weights: f.w });
+}
+const climb = new T.CatmullRomCurve3([[0.86, 2.6], [1.45, 2.35], [1.5, 1.2], [1.62, 0.25], [2.4, 0], [3.4, 0], [GAP, 0]].map(([y, z]) => new T.Vector3(0, y, z)));
+
+// The result leaves the fan, swings out in front of the model and lands on the next free seat.
+function orbAt(f, t) {
+  const end = new T.Vector3(X[f.q + 1], TRAY.y, TRAY.z);
+  return new T.CubicBezierCurve3(f.at, new T.Vector3(lerp(f.at.x, end.x, 0.35), GAP + 0.9, 3.4), new T.Vector3(end.x, end.y + 3, 4), end).getPoint(smooth(t, f.go, f.land - f.go));
+}
+
+// ---------- camera ----------
+const tray = [[X[0] - 1.15, 0, 3.5], [X.at(-1) + 1.15, 1.4, 3.5]], everything = [[[model.left, 0, 0.3], [model.right, cache.top, 0.3]], tray];
+const bar = [[[X[0] - 2.2, -0.5, 2.6], [X[last] + 2.2, 3.5, 2.6]]];
+const fanBox = [[[Math.min(X[0] - 0.9, -2), 3.5, 0.3], [Math.max(X[last] + 0.9, 2), cache.top, 0.3]]];
+const shots = [
+  { t: 0, show: bar, from: [-3.1, 1.2, 10.2], aperture: 0.0022 }, { t: 2.3, show: bar, from: [-1, 1.1, 9.4], aperture: 0.0022 }, { t: 3.5, show: bar, from: [1.7, 1.6, 10.8], aperture: 0.0018 },
+  { t: at.prefill + 0.3, show: everything, from: [6.2, 2.4, 20.6] }, { t: at.prefill + 2.7, show: everything, from: [5, 2.6, 20] },
+  { t: at.attention - 0.4, show: [[[model.left + 1.5, 2, 0.3], [model.right, cache.top, 0.3]]], from: [2.4, 1.8, 17.6] },
+  { t: at.attention + 1.6, show: fanBox, from: [-2.5, 0.4, 12.6] }, { t: at.blend + 0.3, show: fanBox, from: [-0.9, 0.3, 12.2] }, { t: at.blend + 2.5, show: fanBox, from: [2, 0.7, 13] },
+];
+// Decode: push in on each new token as it lands, then follow it up to the cache.
+output.forEach((_, k) => {
+  const L = firstLanding + k * CYCLE, x = X[n + k], side = k % 2 ? -1 : 1;
+  const rack = [[[Math.min(-2.1, x - 5), 3.4, 0.3], [Math.max(2.1, x + 1.1), cache.top, 0.3]]];
+  const seat = [[[x - 4.6, 0, 3.4], [x + 1.3, 4.6, 3.4]]];
+  if (k === 0) shots.push({ t: L - 0.6, show: seat, from: [3.6, 2.2, 14] }); // early, so the caption has time to be read
+  shots.push({ t: L + (k ? 0.1 : 0.35), show: seat, from: [3.2 * side, 2.2, 14] });
+  shots.push({ t: L + 1.4, show: rack, from: [-1.2 * side, 0.6, 14] }, { t: L + 2.15, show: rack, from: [-2.2 * side, 0.7, 14] });
+});
+shots.push({ t: END - 0.15, show: everything, from: [-4.4, 2.6, 20.4] });
+const moveCamera = cameraPath(studio, shots);
+
+const captions = rollingCaption(studio, [
+  { from: 0.5, to: at.prefill - 0.3, text: labels.intro }, { from: at.prefill, to: at.prefill + 2.6, text: labels.prefill },
+  { from: at.attention, to: at.blend - 0.2, text: labels.attention.replace("{token}", tokens[last]) }, { from: at.blend, to: at.decode - 0.3, text: labels.blend }, 
+  { from: firstLanding - 1.3, to: firstLanding + 0.1, text: labels.decode }, // gone before the camera swings up, which would drag the tray behind it
+]);
+
+// ---------- beats ----------
+const CUT = 2.55, SEAT = 1.21; // when the caret starts to cut the bar, and the width of one word in it
+function seekPrompt(t, yaw) {
+  const barLeft = mid - (n * SEAT) / 2, typedX = barLeft + n * SEAT * smooth(t, 0.55, 1.5), back = smooth(t, 2.3, 1);
+  const hover = 1.75 + (1 - spring(t, -0.25, { dur: 0.9, bounce: 0.3 })) * 1.6, press = smooth(t, 2.1, 0.35) * (1 - smooth(t, 2.5, 0.25));
+  caret.position.set(lerp(typedX, barLeft - 0.9, back), hover + 0.02 + 0.35 * Math.sin(back * Math.PI), TRAY.z); caret.scale.setScalar(Math.max(0.0001, 1 - smooth(t, 3.1, 0.4))); caret.visible = t < 3.5;
+  blocks.forEach((b, i) => {
+    let p, wide, tall, tilt = 0;
+    if (i < n) {
+      const cut = CUT + ((last - i) * 0.52) / last, open = spring(t, cut, { dur: 0.8, bounce: 0.3 }), drop = spring(t, cut + 0.22, { dur: 0.6, bounce: 0.38 }), x = (i - last / 2) * SEAT;
+      p = new T.Vector3(lerp(mid + x * (1 - 0.03 * press), X[i], open), lerp(hover, TRAY.y, drop) + 0.45 * bump(t - cut - 0.16, 0.16), TRAY.z);
+      wide = lerp(0.968, 1, open); tall = 1 + 0.05 * press - 0.12 * bump(t - cut - 0.5, 0.07); tilt = 0.13 * bump(t - cut - 0.18, 0.15) * (i % 2 ? -1 : 1);
+      b.material.color.lerpColors(pale, colors[i], smooth(t, cut, 0.5)); b.text.wipe((typedX - (mid + x - b.text.width / 2)) / b.text.width); // the caret uncovers the word
+    } else {
+      const f = fans[i - n], squash = 0.14 * bump(t - f.land - 0.05, 0.08);
+      p = orbAt(f, t); wide = tall = spring(t, f.land - 0.4, { dur: 0.6, bounce: 0.3 }); b.visible = wide > 0; tall -= squash; wide += squash * 0.5;
+    }
+    const dip = bump(t - launch[i] - 0.02, 0.16); tall *= 1 - 0.16 * dip; wide *= 1 + 0.06 * dip;
+    if (t > 3 && wide > 0.8) p.y -= (1 - Math.min(1, tall)) * 0.6; // squash towards the tray, not the centre
+    p.y += 0.28 * bump(t - END + 0.7 - i * 0.05, 0.13) + drift(t, 3, 0.03) * (1 - smooth(t, 3.2, 0.5));
+    b.position.copy(p); b.scale.set(Math.max(0.0001, wide), Math.max(0.0001, tall), Math.max(0.0001, wide)); b.rotation.set(0, yaw * 0.55 * smooth(t, 3.3, 1.2) + drift(t, i, 0.02), tilt);
+  });
+}
+
+/** Moves the copies that climb through the model, and returns the height of each one that is inside. */
+function seekRiders(t, yaw) {
+  return riders.map((g, i) => {
+    const p = smooth(t, launch[i], rise[i]), here = climb.getPoint(p), f = fans[i - last];
+    let size = lerp(0.8, 1, smooth(p, 0, 0.2)); g.position.set(X[i], here.y, here.z);
+    if (!f) size *= 1 - smooth(t, stored[i], 0.35);
+    else {
+      const main = i === last, k = main ? smooth(t, at.attention + 0.05, 1.3) : smooth(t, stored[i], 0.3);
+      g.position.lerp(f.at, k); g.position.y += drift(t, i + 5, 0.03) * k; size *= 1 + 0.35 * k + 0.05 * bump(t - f.ask, 0.15);
+      if (f.orb) size *= 1 - smooth(t, (f.flow + f.stir) / 2, (f.stir - f.flow) / 2);
+      else { const e = smooth(t, END - 0.75, 0.55); g.position.lerp(new T.Vector3(X[i] + 0.24, cache.hole - 0.1, 0.05), e); size *= 1 - e; }
+    }
+    g.visible = p > 0 && size > 0.001; g.scale.setScalar(Math.max(0.0001, size)); g.rotation.set(0, yaw * 0.7, 0);
+    g.text.material.depthTest = p < 0.3 || p === 1; // inside the model the glass rims would cross the word
+    return p > 0.02 && p < 0.999 ? here.y : null;
+  });
+}
+
+function seekOrb(f, t) {
+  const grown = smooth(t, f.flow, (f.stir - f.flow) * 0.8), left = 1 - smooth(t, f.land - 0.15, 0.2);
+  f.orb.visible = grown > 0 && left > 0; f.orb.position.copy(orbAt(f, t));
+  f.orb.scale.setScalar(Math.max(0.0001, f.size * grown * left * (1 + 0.05 * Math.sin(t * 6) * (1 - smooth(t, f.go, 0.3))) * lerp(1, 0.75, smooth(t, f.go, 0.8))));
+  f.orb.seek(t, smooth(t, f.stir, f.q === last ? 1.1 : 0.4));
+}
+
+function seek(t) {
+  const yaw = moveCamera(t), total = (what, i) => fans.reduce((a, f) => a + f.fan[what](i, t), 0);
+  captions(t); seekPrompt(t, yaw);
+  model.seek(t, smooth(t, 3.3, 1.6), seekRiders(t, yaw));
+  cache.seek(t, { stored, from: GAP, reach: (i) => total("reach", i), give: (i) => total("give", i) });
+  for (const f of fans) { f.fan.seek(t); if (f.orb) seekOrb(f, t); }
+  studio.render(t, smooth(t, at.attention + 1.4, 1.2) * (1 - smooth(t, at.blend + 2.8, 1.6))); // the set dims while attention is the subject
+}
+// The set never stops drifting, so a scene held past its story for longer narration does not freeze.
+window.scene = { duration: END + 60, seek };
+</script>

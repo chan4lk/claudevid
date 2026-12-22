@@ -17,7 +17,7 @@ Each task commits only its own files, by exact path. Tests run with `npx pnpm@10
 
 ### Wave 2 — 3D first
 
-- [ ] `T2` — `claudevid/stage3d` kit and the parameterised attention example (AC10, AC11)
+- [x] `T2` — `claudevid/stage3d` kit and the parameterised attention example (AC10, AC11)
   - Files: `packages/layer-scene/lib/stage3d.js`, `templates/scenes/attention-3d.html`, `templates/scenes/attention-3d.json`
   - Depends: `T1`
   - Kind: frontend

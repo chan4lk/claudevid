@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "width": 1920,
+  "height": 1080,
+  "fps": 60,
+  "background": "#21163a",
+  "meta": {
+    "title": "Prefill, attention and decode",
+    "description": "Stylized 3D scene layer. Change the words, weights, labels and cues here; the page needs no edit."
+  },
+  "scenes": [
+    {
+      "id": "attention",
+      "duration": 24,
+      "layers": [
+        {
+          "type": "scene",
+          "src": "attention-3d.html",
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080,
+          "blur": 2,
+          "params": {
+            "tokens": ["The", "cat", "sat", "on", "the"],
+            "output": ["mat", "."],
+            "weights": [0.05, 0.3, 0.3, 0.25, 0.1],
+            "labels": {
+              "intro": "Words become tokens",
+              "prefill": "Prefill: all at once",
+              "attention": "“{token}” asks every key",
+              "blend": "Values blend by weight",
+              "decode": "Decode: one at a time",
+              "cache": "KV cache",
+              "model": "model",
+              "exampleWeights": "example weights"
+            }
+          },
+          "cues": { "prefill": 5, "attention": 9.4, "blend": 13.1, "decode": 16.2 }
+        }
+      ]
+    }
+  ]
+}
