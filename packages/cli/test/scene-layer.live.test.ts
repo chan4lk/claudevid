@@ -1,6 +1,6 @@
 // Real Chrome and FFmpeg; skipped when either is missing.
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { copyFileSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -45,13 +45,13 @@ describe.skipIf(!ready)("scene layer through the render pipeline", () => {
   });
 
   it("counts the page's time from the layer's start, under later text (AC3)", async () => {
-    const text = { type: "text", text: "███", fontSize: 40, color: "#00ff00", x: 60, y: 100 };
+    const text = { type: "text", text: "███", fontSize: 40, color: "#00ff00", x: 60, y: 30 };
     const file = await render("moving.html", { start: 0.5, params: { speed: 200 } }, [text]);
     expect(at(rgb(file, 4), 20, 45)[0]).toBeLessThan(15); // not there yet
     expect(at(rgb(file, 5), 20, 45)[0]).toBeGreaterThan(240); // its own zero
-    expect(at(rgb(file, 8), 80, 45)[0]).toBeGreaterThan(240); // 0.3 s in: from x = 60 to 100
     const px = rgb(file, 8);
-    const green = Array.from({ length: 320 * 180 }, (_, i) => at(px, i % 320, Math.floor(i / 320)))
+    expect(at(px, 80, 86)[0]).toBeGreaterThan(240); // 0.3 s in: from x = 60 to 100
+    const green = Array.from({ length: 40 * 90 }, (_, i) => at(px, 60 + (i % 40), Math.floor(i / 40))) // on the bar
       .filter(([r, g, b]) => g! > 200 && r! < 90 && b! < 90).length;
     expect(green).toBeGreaterThan(100);
   });
@@ -97,6 +97,35 @@ describe.skipIf(!ready)("scene layer through the render pipeline", () => {
       vi.unstubAllEnvs();
     }
   });
+
+  it.each([
+    ["throws.html", /throws\.html.*boom/],
+    ["missing.html", /\/scenes\/0\/layers\/0\/src: scene file not found/],
+    ["link.html", /\/scenes\/0\/layers\/0\/src: scene file is outside/],
+  ])("`claudevid render` exits 1 on %s and says why (AC2, AC7)", async (src, message) => {
+    copyFileSync(fixture("throws.html"), join(dir, "throws.html"));
+    if (src === "link.html") symlinkSync(fixture("moving.html"), join(dir, src));
+    const spec = join(dir, `${src}.json`);
+    writeFileSync(spec, JSON.stringify({
+      version: 1, width: 160, height: 90, fps: 10,
+      scenes: [{ id: "s", duration: 1, layers: [{ type: "scene", src, width: 160, height: 90 }] }],
+    }));
+    const printed: string[] = [];
+    const spies = (["log", "error"] as const).map((k) =>
+      vi.spyOn(console, k).mockImplementation((...line: unknown[]) => void printed.push(line.join(" "))));
+    const argv = process.argv;
+    process.argv = ["node", "claudevid", "render", spec, "--out", `${spec}.mp4`];
+    try {
+      vi.resetModules();
+      await import("../src/cli.js");
+      await vi.waitFor(() => expect(process.exitCode).toBe(1), 15_000);
+      expect(printed.join("\n")).toMatch(message);
+    } finally {
+      process.argv = argv;
+      process.exitCode = undefined;
+      spies.forEach((spy) => spy.mockRestore());
+    }
+  }, 20_000);
 
   it("fails cleanly, leaving no FFmpeg or Chrome behind (AC7)", async () => {
     const children = () =>

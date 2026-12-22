@@ -6,7 +6,7 @@
   test is a voice-model test in `audio`.
 - `specclaw-review verdict`: CLEAN, 11 rounds, final pass at 28ca803, 0 blockers, 0 majors, 1 open minor in `follow-ups.md`.
 - `specclaw-quality-scan . --gate`: exit 0.
-- `specclaw-preset-check .`: exit 1. `main` fails too (112 violations when compared at cd81090, against 113 on this branch).
+- `specclaw-preset-check .`: exit 1. `main` fails too: 113 violations there, 114 on this branch, counted the same way.
 - `specclaw-verify size`: exit 1, 3454 production lines against the 400-line cap, no waiver recorded.
 - Packaging: `claudevid-0.1.0.tgz` built at dbbe84f and installed with `npm install` in an empty folder, examples copied
   from `node_modules/claudevid/templates/scenes`, each rendered with `npx claudevid render` at 1920x1080, 60 fps:
