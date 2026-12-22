@@ -65,6 +65,9 @@ describe.skipIf(!hasChrome)("scene pages in Chrome", () => {
     ["bad-utf8.html", "could not load.*%E0%A4%A"],
     ["escaping-image.html", "file not found.*outside"],
     ["remote-image.html", "blocked https://example.com/a.png"],
+    ["socket-load.html", "blocked ws://example.com/a"],
+    ["socket-secure.html", "blocked wss://example.com/b"],
+    ["socket-seek.html", "blocked wss://example.com/c"],
   ])("names the scene when %s fails (AC7)", async (name, reason) => {
     const run = openScenePage(browser, layer(name)).then((page) => page.capture(0.5));
     await expect(run).rejects.toThrow(new RegExp(`${name}.*${reason}`));

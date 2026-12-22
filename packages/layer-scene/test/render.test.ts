@@ -15,7 +15,10 @@ it("allows one render at a time per timeline with scene layers", async () => {
   expect(() => prepareSceneLayers(one, 10)).toThrow(/already being rendered/);
   await prepareSceneLayers(timeline("scene"), 10).dispose();
   await first.dispose();
-  await prepareSceneLayers(one, 10).dispose();
+  const second = prepareSceneLayers(one, 10);
+  await first.dispose(); // a repeat must not release the second render's hold
+  expect(() => prepareSceneLayers(one, 10)).toThrow(/already being rendered/);
+  await second.dispose();
 });
 
 it("does not limit timelines without scene layers", () => {
