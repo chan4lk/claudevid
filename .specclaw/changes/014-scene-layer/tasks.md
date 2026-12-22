@@ -43,7 +43,7 @@ Each task commits only its own files, by exact path. Tests run with `npx pnpm@10
 
 ### Wave 4 — Other styles, as they are ready
 
-- [ ] `T6` — `cartoon` kit and example (AC14)
+- [x] `T6` — `cartoon` kit and example (AC14)
   - Files: `packages/layer-scene/lib/cartoon.js`, `templates/scenes/attention-cartoon.html`
   - Depends: `T1`
   - Kind: frontend

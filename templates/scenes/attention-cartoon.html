@@ -1,0 +1,213 @@
+<!doctype html><meta charset="utf-8"><title>Prefill, attention, decode: the token kitchen</title>
+<style>body{margin:0;background:#12303f;overflow:hidden}canvas{width:1920px;height:1080px;display:block}</style>
+<canvas width="1920" height="1080"></canvas>
+<script type="module">
+// Metaphor: the model is an oven. Token = cook in an apron. Cache slot = labelled jar: label = key, syrup = value.
+// Query = ribbons from the asking token to every label. Attention = each jar pours by its weight. The blend becomes the next token.
+import { clamp, lerp, smooth, spring } from "claudevid/motion";
+import {
+  SET, between, blend, burst, camera, caption, captionBand, castMember, counter, dim, fitText, follow, foreground, glow, hand, jar,
+  jarPose, kitchen, layer, lookAt, oven, perforation, pose, pot, pour, puffs, queryRibbon, rail, screen, shelf, sign, stage,
+  storyTime, token, vignette, weightTag,
+} from "claudevid/cartoon";
+
+// ---------- input ----------
+const { params = {}, cues = {} } = window.sceneInput ?? {};
+const tokens = params.tokens ?? ["The", "cat", "sat", "on", "the"], output = params.output ?? ["mat", "."];
+const weights = params.weights ?? [0.05, 0.3, 0.3, 0.25, 0.1];
+const labels = {
+  model: "MODEL", cache: "KV cache", weights: "example weights", ...params.labels,
+  captions: {
+    tokens: "Words become tokens", prefill: "Prefill: all at once", attention: "{query|Query} checks every {key|key}",
+    blend: "{value|Values} blend by weight", decode: "Decode: one at a time", ...params.labels?.captions,
+  },
+};
+if (tokens.length < 3 || tokens.length > 8) throw new Error(`params.tokens needs 3 to 8 tokens, got ${tokens.length}`);
+if (output.length < 1) throw new Error("params.output needs at least one token");
+if (weights.length !== tokens.length) throw new Error(`params.weights has ${weights.length} entries for ${tokens.length} tokens`);
+const sum = weights.reduce((a, b) => a + b, 0);
+if (!(Math.abs(sum - 1) <= 0.01)) throw new Error(`params.weights must sum to 1, got ${sum}`);
+
+// ---------- timeline ----------
+// Everything staged is written in story time, where the beats start at P, A, B and C. The cues move them on the wall clock.
+const LENGTHS = [3.2, 6, 2.5, 2.4], [P, A, B, C] = LENGTHS.map((_, i) => LENGTHS.slice(0, i + 1).reduce((a, b) => a + b));
+const CUES = [0, cues.prefill ?? P, cues.attention ?? A, cues.blend ?? B, cues.decode ?? C];
+if (CUES.some((c, i) => i && c <= CUES[i - 1])) throw new Error("cues must be in order: 0 < prefill < attention < blend < decode");
+const STEP = 5.4; // one decode step: birth, bake, jar, query, pour
+const born = (k) => C + STEP * k, END = born(output.length - 1) + 2.8;
+
+// ---------- layout ----------
+const n = tokens.length, m = output.length, N = n + m, cast = [...tokens, ...output].map(castMember), colours = cast.map((c) => c.col);
+const PITCH = Math.min(190, SET.width / N), S = PITCH / 190;
+const columns = cast.map((_, i) => SET.centre + (i - (N - 1) / 2) * PITCH);
+const POT = [(columns[0] + columns[n - 1]) / 2, 306], ASK = POT[0] + 235;
+const slot = (i) => ASK + (i - n + 1) * Math.min(230 * S, (1770 - ASK) / m); // place on the oven for the asker and each new token
+const startX = (i) => -760 + (i - (n - 1) / 2) * PITCH, TICKET = 515;
+
+// ---------- moves ----------
+const promptMoves = (i) => [
+  { k: "hop", t: 1.35 + 0.06 * i, d: 0.7, to: [startX(i), SET.counter], h: 70 },
+  { k: "hop", t: P + 0.22 + 0.03 * Math.abs(i - n + 1), d: 0.3, to: [startX(i), SET.counter], h: 46 },
+  { k: "run", t: P + 0.58 + 0.03 * (n - 1 - i), d: 1.25, to: [columns[i], SET.counter] },
+  { k: "hop", t: P + 2.05 + 0.025 * i, d: 0.45, to: [columns[i], SET.inside], h: 55, s: 0.84, in: 0.6 },
+  ...(i < n - 1
+    ? [ // their work is in the cache now, so they leave until the final bow
+        { k: "hop", t: P + 4.2 + 0.04 * i, d: 0.4, to: [columns[i] - 60, SET.counter], h: 60, s: 1 },
+        { k: "run", t: P + 4.65 + 0.04 * i, d: 1.05, to: [columns[i] - 1700, SET.counter] },
+      ]
+    : [{ k: "hop", t: P + 4.2, d: 0.55, to: [ASK, SET.oven], h: 90, s: 1 }]),
+  { k: "hop", t: END + (i < n - 1 ? 0.05 * (n - i) : 0.05), d: i < n - 1 ? 0.75 : 0.4, to: [columns[i], SET.oven], h: i < n - 1 ? 260 : 50 },
+];
+const outputMoves = (i) => {
+  const b = born(i - n);
+  return [
+    { k: "hop", t: b, d: 0.75, to: [slot(i), SET.oven], h: 190 },
+    { k: "hop", t: b + 1.1, d: 0.48, to: [columns[i], SET.inside], h: 60, s: 0.84, in: 0.9 },
+    { k: "hop", t: b + 2.25, d: 0.45, to: [slot(i), SET.oven], h: 60, s: 1 },
+    { k: "hop", t: END + 0.05, d: 0.4, to: [columns[i], SET.oven], h: 50 },
+  ];
+};
+const MOVES = cast.map((_, i) => (i < n ? promptMoves(i) : outputMoves(i)));
+const poseOf = (i, T) => { const p = pose(i < n ? [startX(i), TICKET] : [POT[0], POT[1] + 40], MOVES[i], T); p.s *= S; return p; };
+
+const JARS = cast.map((_, i) => (i < n ? { t: P + 3.1 + 0.03 * i, d: 0.62 } : { t: born(i - n) + 2.05, d: 0.55 }));
+const jarAt = (i, T) => jarPose(T - JARS[i].t, JARS[i].d, columns[i], SET.shelf, 700, i % 2 ? 1 : -1);
+
+// One attention read. q..qe = ribbons out until they pull back, j..je = pour, out = the blend leaves the pot.
+const READS = [{ by: n - 1, w: weights, q: A + 0.15, qd: 0.7, qe: A + 2, j: B + 0.1, jd: 0.5, je: B + 1.35, out: C }];
+for (let k = 0; k < m - 1; k++) {
+  const b = born(k), w = [...READS[k].w.map((v) => v * 0.8), 0.2]; // illustrative: a new token gives itself 0.2
+  READS.push({ by: n + k, w, q: b + 2.85, qd: 0.45, qe: b + 3.7, j: b + 4.12, jd: 0.35, je: b + 4.75, out: b + STEP });
+}
+for (const r of READS) r.col = blend(colours, r.w);
+
+// ---------- camera and attention ----------
+const middle = Math.floor((n - 1) / 2), above = (p, dy) => [p.x, p.y - dy];
+const focusPath = (T) => [
+  [0, () => [-760, 500]], [P + 0.6, () => above(poseOf(middle, T), 80)], [P + 3.05, () => above(jarAt(middle, T), 60)],
+  [P + 4.2, () => above(poseOf(n - 1, T), 90)], [A + 0.2, () => [POT[0] - 130, 40]], [B, () => [POT[0], 280]],
+  ...output.flatMap((_, k) => [
+    [born(k), () => above(poseOf(n + k, T), 60)], [born(k) + 2.05, () => above(jarAt(n + k, T), 60)],
+    [born(k) + 2.85, () => (k < m - 1 ? [POT[0], 40] : [SET.centre, 300])], ...(k < m - 1 ? [[born(k) + 4.1, () => [POT[0], 280]]] : []),
+  ]),
+];
+// The sign hangs only while a wide shot holds, so no move ever cuts it.
+const WIDE = [1090, 345, 0.93], CLOSE = [POT[0] + 20, 146, 1.34], DECODE = [1085, 300, 1.02];
+const CAMERA = [[P + 0.35, 1.6, 1000, 640, 1.15], [P + 2.6, 1.0, ...WIDE], [P + 4.6, 1.4, ...CLOSE], [B + 1.35, 1.05, ...DECODE]];
+const KICKS = [[JARS[0].t + 0.65, 14], ...JARS.slice(n).map((j) => [j.t + j.d, 5])];
+const most = (list, fn) => list.reduce((v, x) => Math.max(v, fn(x)), 0);
+const outputBirths = output.map((_, k) => born(k));
+
+// ---------- acting ----------
+function act(i, T, t, focus) {
+  if (i >= n && T < born(i - n)) return null;
+  const p = poseOf(i, T), o = { p, look: lookAt(p.x, p.y - 120, focus) };
+  const turn = (to, k) => { o.look = o.look.map((v, a) => lerp(v, to[a], k)); };
+  const bow = smooth(T, END + 0.8, 0.25), wave = (k) => bow * (0.75 + 0.25 * k * Math.sin(t * 13 + i));
+  o.joy = bow * 0.9; o.wow = 0; o.armL = wave(1); o.armR = wave(-1); o.tilt = 0;
+  if (i < n) {
+    const a = MOVES[i][0].t;
+    o.form = spring(T, a + 0.18, { dur: 0.75, bounce: 0.3 }); o.limb = spring(T, a + 0.42, { dur: 0.55, bounce: 0.4 });
+    p.rot += 0.32 * Math.sin((T - a) * 9 + i) * between(T, a, a + 0.35, 0.2, 0.35);
+    turn([(i % 2 ? -0.8 : 0.8) * Math.cos((t - 2.4) * 3), 0.1], between(T, 2.3, P + 0.1, 0.2, 0.12)); // chat
+    turn([0.95, -0.1], between(T, P + 0.1, P + 1, 0.12));
+    turn(i ? [-0.85, -0.05] : [0, 0.75], between(T, P + 2.5, P + 3, 0.18, 0.15)); // causal: each token looks back, never ahead
+    const cheer = between(T, P + 3.3, P + 4, 0.25, 0.2);
+    o.wow = between(T, P + 0.1, P + 0.7, 0.12); o.joy = Math.max(o.joy, cheer, between(T, P + 0.8, P + 1.8, 0.3, 0.2)); o.armL = Math.max(o.armL, cheer); o.armR = Math.max(o.armR, cheer);
+    if (i === n - 1) { const proud = between(T, B + 1.7, C + 0.7, 0.2, 0.4); o.wow = Math.max(o.wow, 0.7 * between(T, B + 0.1, B + 1.5, 0.4)); o.joy = Math.max(o.joy, proud); o.armL = Math.max(o.armL, proud); o.armR = Math.max(o.armR, proud); o.tilt += 0.02 * Math.sin(t * 6) * proud; }
+  } else {
+    const b = born(i - n), done = between(T, b + 2.7, b + 3.4, 0.15, 0.25);
+    o.syrup = READS[i - n].col; o.form = spring(T, b + 0.24, { dur: 0.7, bounce: 0.3 }); o.limb = spring(T, b + 0.42, { dur: 0.5, bounce: 0.4 });
+    o.tilt = Math.PI * 2 * smooth(T, b, 0.72); o.wow = 0.7 * between(T, b + 0.45, b + 0.95, 0.1, 0.2);
+    if (i === N - 1) { o.joy = Math.max(o.joy, done); o.armL = Math.max(o.armL, done); o.armR = Math.max(o.armR, done); }
+  }
+  for (const r of READS) if (r.by === i) { const ask = between(T, r.q - 0.15, r.qe + 0.05, 0.2); o.armL = Math.max(o.armL, ask); o.tilt -= 0.05 * ask; }
+  if (T < MOVES[i][0].t) p.shadow = false;
+  return o;
+}
+function jarState(i, T) {
+  let wake = Math.max(T > JARS[i].t ? 1 - smooth(T, JARS[i].t + 1, 0.8) : 0, smooth(T, END + 0.6, 0.3)), key = 0, value = 0;
+  for (const r of READS) {
+    if (i >= r.w.length) continue;
+    const w = r.w[i], seen = r.q + r.qd * 0.85, strong = 0.25 + 2.5 * w;
+    wake = Math.max(wake, between(T, seen + i * 0.03, r.je + 0.2, 0.3, 0.4) * clamp(w / 0.3));
+    key = Math.max(key, between(T, seen, r.qe, 0.25, 0.35) * strong); value = Math.max(value, between(T, r.j, r.je, 0.25, 0.35) * strong);
+  }
+  return { wake, key, value };
+}
+
+// ---------- drawing ----------
+const g = stage(document.querySelector("canvas"), params.fontFamily);
+
+function drawShelf(T, t, focus) {
+  const taps = columns.map((_, i) => most(READS, (r) => (i < r.w.length ? between(T, r.j - 0.1, r.je, 0.12, 0.2) : 0)));
+  let dip = 0; for (const j of JARS) { const u = T - j.t - j.d; if (u > 0) dip += 5 * Math.exp(-8 * u) * Math.sin(24 * u); }
+  shelf(g, columns, taps, dip, S);
+  // The count rolls from 0 to the whole prompt in one step, then by one per new token.
+  const rolled = (j) => smooth(T, j.t + j.d - 0.08, 0.24);
+  let from = 0, to = n, roll = rolled(JARS[n - 1]);
+  for (let i = n; i < N; i++) if (T > JARS[i].t) { from = i; to = i + 1; roll = rolled(JARS[i]); }
+  const drop = Math.max(spring(T, P + 3.35, { dur: 0.5, bounce: 0.25 }) * (1 - smooth(T, P + 4.3, 0.4)), spring(T, B + 2.0, { dur: 0.4, bounce: 0.2 }));
+  sign(g, 322, t, { label: labels.cache, from, to, roll, drop });
+  JARS.forEach((j, i) => burst(g, T - j.t - j.d, columns[i], SET.shelf - 80 * S, "#fff1b8", (i < n ? 150 : 190) * S, 11));
+  cast.forEach((who, i) => { if (T > JARS[i].t) { const p = jarAt(i, T); jar(g, who, t, { p, look: lookAt(p.x, p.y - 110, focus), scale: S, ...jarState(i, T) }); } });
+}
+function drawPot(T, t) {
+  const up = spring(T, P + 4.9, { dur: 0.8, bounce: 0.3 }) * (1 - smooth(T, END - 0.35, 0.4)); if (up < 0.01) return;
+  const o = { level: 0 };
+  for (const r of READS) {
+    const level = smooth(T, r.j + r.jd * 0.7, r.je - r.j) * (1 - smooth(T, r.out - 0.04, 0.12));
+    if (level > o.level) Object.assign(o, { level, col: r.col, stir: 1 - smooth(T, r.je - 0.1, 0.55), swirls: r.w.map((w, i) => [colours[i], w]), shake: between(T, r.out - 0.4, r.out, 0.3, 0.1) });
+  }
+  g.save(); g.beginPath(); g.rect(POT[0] - 220, -200, 440, SET.oven + 200); g.clip(); // it rises out of the oven top
+  pot(g, POT[0], lerp(560, POT[1], up), t, o); g.restore();
+}
+function drawOven(T, t, focus, cooks) {
+  const heat = Math.max(between(T, P + 2.5, P + 3.15, 0.3, 0.6), most(outputBirths, (b) => between(T, b + 1.55, b + 2.1, 0.15, 0.4)));
+  const door = Math.max(between(T, P + 1.3, P + 2.42, 0.5), between(T, P + 3.9, P + 5.1, 0.3, 0.5), smooth(T, END, 0.5), most(outputBirths, (b) => Math.max(between(T, b + 0.8, b + 1.52, 0.3, 0.14), between(T, b + 2.05, b + 2.7, 0.12, 0.4))));
+  let squash = 1 - 0.045 * between(T, P + 2.8, P + 3.08, 0.28, 0.08); // wind-up before the jars burst out
+  for (const [a, k] of [[P + 2.5, 0.05], [P + 3.1, -0.08], ...outputBirths.map((b) => [b + 2.05, -0.035])]) { const u = T - a; if (u > 0) squash *= 1 - k * Math.exp(-6 * u) * Math.sin(17 * u); }
+  const happy = Math.max(between(T, P + 3.6, P + 4.8, 0.3, 0.5), smooth(T, END + 0.5, 0.4));
+  oven(g, t, { door, heat, squash, look: lookAt(SET.centre, 505, focus), happy, label: labels.model }, () => cooks.forEach((o, i) => o?.p.inside && token(g, cast[i], t, o)));
+}
+function drawReads(T, t) {
+  for (const r of READS) {
+    if (T < r.q - 0.3 || T > r.je + 1) continue;
+    const from = hand(cast[r.by], poseOf(r.by, T)), lag = 0.2 / r.w.length;
+    r.w.forEach((w, i) => queryRibbon(g, from, [columns[i], SET.shelf - 6], w, smooth(T, r.q + i * lag, r.qd - 0.2), smooth(T, r.qe + i * 0.01, 0.32), smooth(T, r.q + r.qd * 0.9, 0.4), t));
+    glow(g, ...from, 70, "#ffd84a", between(T, r.q - 0.2, r.qe + 0.1));
+    r.w.forEach((w, i) => { const part = (a) => clamp((T - a) / r.jd) ** 1.5; pour(g, [columns[i], SET.shelf + 44 * S], [POT[0] + ((i + 0.5) / r.w.length - 0.5) * 100, POT[1] + 26], w, part(r.je + i * lag * 0.3), part(r.j + i * lag * 0.5), colours[i], t); });
+  }
+}
+function drawTokens(T, t, cooks) {
+  // Before the tear the tickets are one paper strip, so they fall and sway as one.
+  const whole = T < MOVES[0][0].t, fall = (spring(T, -0.22, { dur: 0.95, bounce: 0.32 }) - 1) * 760, joints = Array.from({ length: n + 1 }, (_, i) => startX(i) - PITCH / 2);
+  g.save(); if (whole) { g.translate(-760, 330); g.rotate(0.05 * Math.exp(-1.7 * T) * Math.cos(T * 5.2) + 0.006 * Math.sin(t * 2)); g.translate(760, -330 + fall); }
+  cooks.forEach((o, i) => { if (!o || o.p.inside) return; token(g, cast[i], t, o); if (whole && i) perforation(g, joints[i], TICKET - 165 * S, 158 * S); });
+  g.restore();
+  rail(g, -760, 322, 1140, T < 2 ? joints.map((x, i) => x + (i === 0 ? 14 : i === n ? -14 : 0)) : [], fall + (TICKET - 170 * S - 345));
+}
+function drawWeights(T, t) {
+  const out = 1 - smooth(T, B + 1.2, 0.3), max = Math.max(...weights);
+  weights.forEach((w, i) => { const p = spring(T, A + 0.95 + i * 0.05, { dur: 0.6, bounce: 0.4 }) * out; weightTag(g, columns[i], SET.shelf - lerp(190, 228, p) * S, w, max, p, t, S); });
+  const p = spring(T, A + 1.2, { dur: 0.6, bounce: 0.2 }) * out, words = labels.weights.split(" "), half = Math.ceil(words.length / 2);
+  if (p > 0.01) { g.save(); g.globalAlpha = clamp(p); [words.slice(0, half), words.slice(half)].forEach((w, k) => w.length && fitText(g, w.join(" "), columns[0] - 71 * S - 82, SET.shelf - 228 * S + (k - 0.5) * 34, 31, 140, 34, "#ffe8b8")); g.restore(); }
+}
+
+function seek(t) {
+  const T = storyTime(t, CUES, LENGTHS), focus = follow(focusPath(T), T), push = smooth(T, 0, P + 0.4);
+  const cam = camera([lerp(-800, -740, push), 548, lerp(1.13, 1.24, push)], CAMERA, KICKS, T, t), cooks = cast.map((_, i) => act(i, T, t, focus));
+  kitchen(g, cam, t);
+  dim(g, 0.42 * between(T, P + 5, B + 1.4, 0.9, 0.9) + 0.18 * smooth(T, B + 1.5, 0.8) * (1 - smooth(T, END, 0.8)));
+  layer(g, cam); drawShelf(T, t, focus); drawPot(T, t); drawOven(T, t, focus, cooks); counter(g);
+  drawReads(T, t); drawTokens(T, t, cooks); // reads pass behind the cooks
+  MOVES.forEach((list) => list.forEach((v) => v.k === "hop" && v.to[1] === SET.counter && puffs(g, T - v.t - v.d, ...v.to)));
+  drawWeights(T, t);
+  outputBirths.forEach((b) => burst(g, T - b + 0.05, ...POT, "#ffe9a0", 170, 12));
+  foreground(g, cam, t, [-2290, 2560]); vignette(g, cam, focus);
+  captionBand(g); const starts = [0.3, P, A, B, C, END];
+  ["tokens", "prefill", "attention", "blend", "decode"].forEach((name, i) => caption(g, labels.captions[name], T - starts[i] - (i ? 0.28 : 0), T - starts[i + 1]));
+}
+// Idle motion goes on after the last beat, so a layer up to a minute longer than the story never freezes.
+window.scene = { duration: CUES[4] + END - C + 60, seek };
+</script>
