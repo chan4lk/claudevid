@@ -14,3 +14,11 @@ export function spring(t, start = 0, { dur = 0.7, bounce = 0.25 } = {}) {
 export function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let r = Math.imul(s ^ (s >>> 15), 1 | s); r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r; return ((r ^ (r >>> 14)) >>> 0) / 4294967296; }; }
 // Slow idle drift so that nothing is ever fully still.
 export const drift = (t, seed = 0, amp = 1) => amp * (Math.sin(t * 0.9 + seed * 12.9) * 0.6 + Math.sin(t * 1.7 + seed * 7.3) * 0.4);
+/** Attention weights as given, once they are known to fit the tokens. */
+export function checkWeights(weights, count) {
+  if (!Array.isArray(weights) || weights.length !== count) throw new Error(`params.weights must have one number per token: ${count} tokens, ${weights?.length ?? 0} weights`);
+  if (!weights.every((w) => typeof w === "number" && w >= 0 && w <= 1)) throw new Error("params.weights must be numbers from 0 to 1");
+  const sum = weights.reduce((a, b) => a + b, 0);
+  if (Math.abs(sum - 1) > 0.01) throw new Error(`params.weights must sum to 1, not ${sum.toFixed(3)}`);
+  return weights;
+}

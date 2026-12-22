@@ -1,19 +1,19 @@
 // Real Chrome and FFmpeg; skipped when either is missing.
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseSpec } from "@claudevid/core";
 import { afterAll, describe, expect, it } from "vitest";
 import "../src/index.js";
+import { hasChrome } from "../../layer-scene/test/chrome.js";
 import { runRenderPipeline } from "../src/render-pipeline.js";
 
 const fixture = (name: string) =>
   fileURLToPath(new URL(`../../layer-scene/test/fixtures/scene/${name}`, import.meta.url));
 const ready =
-  spawnSync("ffmpeg", ["-version"]).status === 0 &&
-  (process.env.CLAUDEVID_CHROME !== undefined || existsSync("/Applications/Google Chrome.app"));
+  spawnSync("ffmpeg", ["-version"]).status === 0 && hasChrome;
 const dir = mkdtempSync(join(tmpdir(), "scene-layer-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
@@ -59,6 +59,16 @@ describe.skipIf(!ready)("scene layer through the render pipeline", () => {
     [[20, [255, 0, 0]], [80, [0, 255, 0]], [140, [0, 0, 255]]].forEach(([x, want]) => {
       at(px, x as number, 45).forEach((v, i) => expect(Math.abs(v - (want as number[])[i]!)).toBeLessThanOrEqual(4));
     });
+  });
+
+  it("keeps two renders at once apart", async () => {
+    const [slow, fast] = await Promise.all([
+      render("moving.html", { params: { speed: 40 } }),
+      render("moving.html", { params: { speed: 200 } }),
+    ]);
+    // At 0.5 s the 40 px bar starts at x = 20 in one video and x = 100 in the other.
+    expect([at(rgb(slow, 5), 40, 45)[0]! > 200, at(rgb(slow, 5), 120, 45)[0]! > 200]).toEqual([true, false]);
+    expect([at(rgb(fast, 5), 40, 45)[0]! > 200, at(rgb(fast, 5), 120, 45)[0]! > 200]).toEqual([false, true]);
   });
 
   it("fails cleanly, leaving no FFmpeg or Chrome behind (AC7)", async () => {

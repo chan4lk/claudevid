@@ -108,7 +108,8 @@ or `Math.random()`. `ready` is an optional promise for fonts and textures. Read
 images beside it. `src` must sit under the spec's folder. An error in the page stops the render and
 names the page.
 
-**What makes it good.** Use 60 fps and `blur: 2`. Keep something moving at all times, ease camera
+**What makes it good.** Use 60 fps and `blur: 2` (`blur: 1` for the
+realistic kit, which blurs motion itself). Keep something moving at all times, ease camera
 moves over about 2 seconds, dim what is not being explained, move objects instead of swapping them,
 and give each role one colour throughout. Take cue times from the measured narration. Then look at
 `preview --sheet`, and check the finished video:

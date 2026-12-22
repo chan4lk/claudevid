@@ -81,13 +81,25 @@ export interface SceneLayers {
   dispose(): Promise<void>;
 }
 
-/** Registers the `scene` painter for one render. Chrome starts at the first painted scene frame, so a
+type LayerPainter = (frame: number, ctx: SKRSContext2D) => Promise<void>;
+
+// Painters are registered once per process, so two renders at once share this one. Each finds its own
+// state through its timeline's layer objects.
+const painters = new WeakMap<TimelineLayer, LayerPainter>();
+
+registerPainter("scene", async (entry, layer, frame, ctx) => {
+  const paint = painters.get(layer);
+  if (!paint) throw new Error(`scene "${(entry as SceneLayer).src}": prepareSceneLayers was not called for this timeline`);
+  await paint(frame, ctx);
+});
+
+/** Readies a timeline's scene layers for one render. Chrome starts at the first painted scene frame, so a
  * timeline without scene layers never needs it. Call `dispose` when the render ends, however it ends. */
 export function prepareSceneLayers(timeline: Timeline, fps: number): SceneLayers {
   const sources = new Map<string, SceneSource>();
   let browser: Promise<Browser> | undefined;
 
-  registerPainter("scene", async (entry, tl: TimelineLayer, frame: number, ctx: SKRSContext2D) => {
+  const paint = async (tl: TimelineLayer, frame: number, ctx: SKRSContext2D) => {
     // Layers behind the current frame are finished: free their pages.
     for (const [key, source] of sources) {
       const done = timeline.layers.find((l) => l.layerKey === key)!.endFrame <= frame;
@@ -99,11 +111,14 @@ export function prepareSceneLayers(timeline: Timeline, fps: number): SceneLayers
     let source = sources.get(tl.layerKey);
     if (!source) {
       browser ??= launchChrome();
-      source = new SceneSource(browser, entry as SceneLayer, tl.endFrame - tl.startFrame, fps);
+      source = new SceneSource(browser, tl.layer as unknown as SceneLayer, tl.endFrame - tl.startFrame, fps);
       sources.set(tl.layerKey, source);
     }
     ctx.drawImage(await source.frame(frame - tl.startFrame), 0, 0);
-  });
+  };
+  for (const layer of timeline.layers) {
+    if (isSceneLayer(layer.layer)) painters.set(layer, (frame, ctx) => paint(layer, frame, ctx));
+  }
 
   return {
     async dispose() {

@@ -288,6 +288,7 @@ function halton(i, base) {
  * Returns `render(t, pose)`: `pose(t)` places everything and returns `{ fov, aperture, focus }` (lens radius and
  * focus distance in world units). The result is a linear HDR texture for `filmGrade`. */
 export function accumulate(renderer, scene, camera, { width, height, lights, samples = 24, shutter = 1 / 120 }) {
+  if (!Number.isInteger(samples) || samples < 1) throw new Error(`samples must be a whole number of at least 1, not ${samples}`);
   const target = (type, options) => new T.WebGLRenderTarget(width, height, { type, depthBuffer: false, ...options });
   const depthTexture = new T.DepthTexture(width, height, T.FloatType);
   const one = target(T.HalfFloatType, { depthBuffer: true, depthTexture });

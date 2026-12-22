@@ -15,7 +15,7 @@
 <script type="module">
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { clamp, drift, lerp, rng, smooth, spring } from "claudevid/motion";
+import { checkWeights, clamp, drift, lerp, rng, smooth, spring } from "claudevid/motion";
 import {
   SINHALA_FONTS, accumulate, beam, box, cameraTrack, cylinder, dust, filmGrade, glow, labelCard, labelTexture, lathe,
   layeredVial, materials, mesh, odometer, roomLight, surface, weightedBeads, worldUV,
@@ -41,11 +41,8 @@ const labels = {
 const words = (list) => Array.isArray(list) && list.every((w) => typeof w === "string" && w.trim());
 if (!words(tokens) || tokens.length < 3 || tokens.length > 8) throw new Error("params.tokens must be 3 to 8 words");
 if (!words(output) || output.length < 1 || output.length > 4) throw new Error("params.output must be 1 to 4 words");
-if (!Array.isArray(weights) || weights.length !== tokens.length)
-  throw new Error(`params.weights must have one number per token: ${tokens.length} tokens, ${weights.length} weights`);
-if (!weights.every((w) => w >= 0 && w <= 1)) throw new Error("params.weights must be numbers from 0 to 1");
+checkWeights(weights, tokens.length);
 const total = weights.reduce((a, w) => a + w, 0);
-if (Math.abs(total - 1) > 0.01) throw new Error(`params.weights must sum to 1, not ${total.toFixed(3)}`);
 
 const family = (fallback) => [params.fontFamily, fallback, SINHALA_FONTS].filter(Boolean).join(", ");
 const TYPED = family('"American Typewriter", Georgia'), ENGRAVED = family("Baskerville, Georgia");

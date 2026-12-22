@@ -91,13 +91,39 @@ function withImportMap(html: string): string {
   return doctype + tag + html.replace(/^\s*<!doctype[^>]*>/i, "");
 }
 
-async function serve(route: Route, mounts: [prefix: string, root: string][]): Promise<void> {
-  const url = new URL(route.request().url());
-  if (url.origin !== ORIGIN) return route.abort("blockedbyclient");
+/** Answers one page request from disk. Whatever it cannot answer goes to `refuse`, so a scene never
+ * renders without a file it asked for. */
+async function serve(
+  route: Route,
+  mounts: [prefix: string, root: string][],
+  refuse: (reason: string) => void,
+): Promise<void> {
+  const address = route.request().url();
+  try {
+    await answer(route, new URL(address), mounts, refuse);
+  } catch (err) {
+    refuse(`could not load ${address}: ${firstLine(err)}`);
+    await route.abort().catch(() => {}); // the page may already be closed
+  }
+}
+
+async function answer(
+  route: Route,
+  url: URL,
+  mounts: [prefix: string, root: string][],
+  refuse: (reason: string) => void,
+): Promise<void> {
+  if (url.origin !== ORIGIN) {
+    refuse(`blocked ${url.href}: scenes load only files from their own folder`);
+    return route.abort("blockedbyclient");
+  }
   if (url.pathname === "/favicon.ico") return route.fulfill({ status: 204 });
   const [prefix, root] = mounts.find(([p]) => url.pathname.startsWith(p))!;
   const file = fileUnder(root, decodeURIComponent(url.pathname.slice(prefix.length)));
-  if (!file) return route.fulfill({ status: 404, body: "not found" });
+  if (!file) {
+    refuse(`file not found in the scene's folder: ${url.pathname}`);
+    return route.fulfill({ status: 404, body: "not found" });
+  }
   const type = MIME[extname(file).toLowerCase()] ?? "application/octet-stream";
   const raw = readFileSync(file);
   const body = type.startsWith("text/html") ? withImportMap(raw.toString("utf8")) : raw;
@@ -164,7 +190,9 @@ export async function openScenePage(browser: Browser, layer: SceneLayer): Promis
       ["/@three/", threeRoot()],
       ["/", root],
     ];
-    await context.route("**/*", (route) => serve(route, mounts));
+    const thrown: string[] = [];
+    const refused: string[] = [];
+    await context.route("**/*", (route) => serve(route, mounts, (reason) => refused.push(reason)));
     await context.routeWebSocket(/.*/, (ws) => ws.close());
     await context.addInitScript((input) => {
       const page = globalThis as unknown as Record<string, unknown>;
@@ -187,7 +215,6 @@ export async function openScenePage(browser: Browser, layer: SceneLayer): Promis
     }, { params: layer.params ?? {}, cues: layer.cues ?? {} });
 
     const page: Page = await context.newPage();
-    const thrown: string[] = [];
     const logged: string[] = [];
     let failStart: (err: Error) => void;
     const startFailure = new Promise<never>((_, reject) => (failStart = reject));
@@ -199,6 +226,14 @@ export async function openScenePage(browser: Browser, layer: SceneLayer): Promis
     page.on("console", (msg) => {
       if (msg.type() === "error") logged.push(msg.text());
     });
+    // The page's CSP stops most outside requests before they reach `serve`.
+    page.on("requestfailed", (request) => {
+      if (request.failure()?.errorText === "csp") refused.push(`blocked ${request.url()} by the scene's security policy`);
+    });
+    const checkPage = () => {
+      const problem = thrown[0] ?? refused[0];
+      if (problem) throw new SceneError(layer.src, problem);
+    };
     await page.goto(`${ORIGIN}/${encodeURIComponent(relative(root, entry))}`);
     let duration: number;
     try {
@@ -218,8 +253,10 @@ export async function openScenePage(browser: Browser, layer: SceneLayer): Promis
         () => new Error("no window.scene, or its ready promise did not settle, within 30 s"),
       );
     } catch (err) {
-      throw new SceneError(layer.src, thrown[0] ?? logged[0] ?? `window.scene never became ready (${firstLine(err)})`);
+      checkPage();
+      throw new SceneError(layer.src, logged[0] ?? `window.scene never became ready (${firstLine(err)})`);
     }
+    checkPage();
     if (!(duration > 0)) throw new SceneError(layer.src, "window.scene.duration must be a positive number of seconds");
 
     const cdp: CDPSession = await context.newCDPSession(page);
@@ -238,11 +275,14 @@ export async function openScenePage(browser: Browser, layer: SceneLayer): Promis
           });
           return Buffer.from(shot.data, "base64");
         })();
+        let shot: Buffer;
         try {
-          return await withTimeout(work, SEEK_TIMEOUT_MS, () => new Error("no frame within 60 s"));
+          shot = await withTimeout(work, SEEK_TIMEOUT_MS, () => new Error("no frame within 60 s"));
         } catch (err) {
           throw new SceneError(layer.src, `seek(${t.toFixed(3)}) failed: ${firstLine(err)}`);
         }
+        checkPage(); // errors `seek` did not wait for: timers, promises, late files
+        return shot;
       },
       close: () => context.close(),
     };

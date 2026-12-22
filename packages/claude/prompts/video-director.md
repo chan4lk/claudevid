@@ -62,7 +62,8 @@ page. Never invent a `src`. When you do use one:
   size with `x: 0` and `y: 0`; without them the layer starts at the centre of the frame.
 - `params` holds the content the page displays and `cues` holds the seconds, counted from the
   layer's start, at which its beats begin. Set each cue to the moment the narration reaches it.
-- `blur: 2` gives natural motion blur. Use `fps: 60` for smooth motion.
+- `blur: 2` gives natural motion blur; keep `blur: 1` for a page built on `claudevid/realistic`,
+  which blurs motion itself. Use `fps: 60` for smooth motion.
 - Do not cover the page with text layers; it draws its own labels.
 
 ## Brand Kit

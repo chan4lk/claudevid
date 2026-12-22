@@ -4,7 +4,7 @@
 <script type="module">
 // Metaphor: the model is an oven. Token = cook in an apron. Cache slot = labelled jar: label = key, syrup = value.
 // Query = ribbons from the asking token to every label. Attention = each jar pours by its weight. The blend becomes the next token.
-import { clamp, lerp, smooth, spring } from "claudevid/motion";
+import { checkWeights, clamp, lerp, smooth, spring } from "claudevid/motion";
 import {
   SET, between, blend, burst, camera, caption, captionBand, castMember, counter, dim, fitText, follow, foreground, glow, hand, jar,
   jarPose, kitchen, layer, lookAt, oven, perforation, pose, pot, pour, puffs, queryRibbon, rail, screen, shelf, sign, stage,
@@ -24,9 +24,7 @@ const labels = {
 };
 if (tokens.length < 3 || tokens.length > 8) throw new Error(`params.tokens needs 3 to 8 tokens, got ${tokens.length}`);
 if (output.length < 1) throw new Error("params.output needs at least one token");
-if (weights.length !== tokens.length) throw new Error(`params.weights has ${weights.length} entries for ${tokens.length} tokens`);
-const sum = weights.reduce((a, b) => a + b, 0);
-if (!(Math.abs(sum - 1) <= 0.01)) throw new Error(`params.weights must sum to 1, got ${sum}`);
+checkWeights(weights, tokens.length);
 
 // ---------- timeline ----------
 // Everything staged is written in story time, where the beats start at P, A, B and C. The cues move them on the wall clock.

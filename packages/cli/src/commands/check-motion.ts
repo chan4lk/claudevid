@@ -1,6 +1,7 @@
 // `claudevid check-motion <video>`: how much of a finished video stands still, measured with FFmpeg's
 // freezedetect. Reads the file only.
 import { spawn } from "node:child_process";
+import { statSync } from "node:fs";
 
 import { ArgError, findFlagValue } from "../args.js";
 
@@ -87,6 +88,10 @@ function runFreezeDetect(args: CheckMotionArgs): Promise<string> {
 
 export async function runCheckMotionFromCli(argv: string[]): Promise<void> {
   const args = parseCheckMotionArgs(argv);
+  // A pipe or a URL could keep FFmpeg waiting for ever.
+  if (!statSync(args.videoPath, { throwIfNoEntry: false })?.isFile()) {
+    throw new Error(`"${args.videoPath}" is not a video file on disk`);
+  }
   const report = parseMotionLog(await runFreezeDetect(args));
   const ok = report.frozenPercent <= args.maxFrozenPercent;
   const longest = report.longestHoldSeconds

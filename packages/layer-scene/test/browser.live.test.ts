@@ -1,18 +1,14 @@
 // Needs Google Chrome (or CLAUDEVID_CHROME); skipped without it.
-import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 import type { Browser } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fileUnder, launchChrome, openScenePage } from "../src/browser.js";
+import { hasChrome } from "./chrome.js";
 
 const fixture = (name: string) => fileURLToPath(new URL(`fixtures/scene/${name}`, import.meta.url));
 const layer = (name: string, more = {}) =>
   ({ type: "scene" as const, src: fixture(name), width: 160, height: 90, ...more });
-const chrome =
-  process.env.CLAUDEVID_CHROME !== undefined ||
-  existsSync("/Applications/Google Chrome.app") ||
-  existsSync("/opt/google/chrome/chrome");
 
 it("fileUnder stays inside its root (AC5)", () => {
   const root = fileURLToPath(new URL("fixtures/scene", import.meta.url));
@@ -20,7 +16,7 @@ it("fileUnder stays inside its root (AC5)", () => {
   for (const bad of ["../outside.txt", "", ".", "missing.html"]) expect(fileUnder(root, bad)).toBeNull();
 });
 
-describe.skipIf(!chrome)("scene pages in Chrome", () => {
+describe.skipIf(!hasChrome)("scene pages in Chrome", () => {
   let browser: Browser;
   beforeAll(async () => {
     browser = await launchChrome();
@@ -50,14 +46,21 @@ describe.skipIf(!chrome)("scene pages in Chrome", () => {
   });
 
   it("reaches only its own folder (AC5)", async () => {
-    const page = await openScenePage(browser, layer("isolation.html"));
-    await page.close();
+    // The page throws "reached: …" if anything but its own file answers; otherwise the attempts are reported.
+    await expect(openScenePage(browser, layer("isolation.html"))).rejects.toThrow(/isolation\.html": (blocked|file not found)/);
   });
 
   it.each([
     ["throws.html", "boom"],
     ["never.html", "bad start"],
     ["missing.html", "file not found"],
+    ["late-timer.html", "late boom"],
+    ["late-promise.html", "late rejection"],
+    ["late-image.html", "file not found.*gone.png"],
+    ["missing-image.html", "file not found.*logo.png"],
+    ["bad-escape.html", "could not load.*100%.png"],
+    ["escaping-image.html", "file not found.*outside"],
+    ["remote-image.html", "blocked https://example.com/a.png"],
   ])("names the scene when %s fails (AC7)", async (name, reason) => {
     const run = openScenePage(browser, layer(name)).then((page) => page.capture(0.5));
     await expect(run).rejects.toThrow(new RegExp(`${name}.*${reason}`));

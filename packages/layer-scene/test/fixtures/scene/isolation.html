@@ -10,7 +10,6 @@ const tries = {
 };
 const reached = [];
 for (const [name, go] of Object.entries(tries)) await go().then(() => reached.push(name), () => {});
-document.title = reached.join(",");
-if (document.title !== "own") throw new Error("reached: " + document.title);
+if (reached.join() !== "own") throw new Error("reached: " + reached);
 window.scene = { duration: 1, seek() {} };
 </script>

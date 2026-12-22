@@ -93,3 +93,21 @@ describe("renderer-canvas index.ts — default switch branch consults getPainter
     expect([target.data[idx], target.data[idx + 1], target.data[idx + 2]]).toEqual([0, 0, 0]);
   });
 });
+
+describe("hold-frame reuse with registered painters", () => {
+  it.each(["scene", "code", "captions"])("repaints a %s layer on every frame, without any animation", async (type) => {
+    registerPainter(type, (_entry, _layer, frame, ctx) => {
+      ctx.fillStyle = frame === 0 ? "#ff0000" : "#0000ff";
+      ctx.fillRect(0, 0, 10, 10);
+    });
+    const renderer = createRenderer(WIDTH, HEIGHT);
+    const timeline = fakeTimeline([fakeLayer(type)]);
+    const target = createFrameBuffer(WIDTH, HEIGHT);
+    const pixel = (20 * WIDTH + 10) * 4;
+
+    await renderer.renderFrame(timeline, 0, target);
+    expect(target.data[pixel]).toBe(255);
+    await renderer.renderFrame(timeline, 1, target);
+    expect([target.data[pixel], target.data[pixel + 2]]).toEqual([0, 255]);
+  });
+});

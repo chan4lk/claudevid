@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
@@ -43,7 +43,13 @@ describe.skipIf(spawnSync("ffmpeg", ["-version"]).status !== 0)("check-motion on
     await runCheckMotionFromCli([file]);
     expect(process.exitCode).toBe(exit);
   });
-  it("fails on a missing file", async () => {
-    await expect(runCheckMotionFromCli([join(dir, "none.mp4")])).rejects.toThrow(/could not read/);
+  it.each(["none.mp4", "", "pipe.mp4"])("refuses %j, which is not a file", async (name) => {
+    if (name === "pipe.mp4") execFileSync("mkfifo", [join(dir, name)]);
+    await expect(runCheckMotionFromCli([join(dir, name)])).rejects.toThrow(/not a video file/);
+  });
+  it("fails on a file that is not a video", async () => {
+    const file = join(dir, "text.mp4");
+    writeFileSync(file, "hello");
+    await expect(runCheckMotionFromCli([file])).rejects.toThrow(/could not read/);
   });
 });
