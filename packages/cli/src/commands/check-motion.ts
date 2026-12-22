@@ -72,16 +72,17 @@ export function parseMotionLog(log: string): MotionReport {
 function runFreezeDetect(args: CheckMotionArgs): Promise<string> {
   return new Promise((resolve, reject) => {
     const filter = `freezedetect=n=${NOISE}:d=${args.minHoldSeconds}`;
+    // Without -xerror FFmpeg exits 0 on a damaged file, and the part it never read would count as moving.
     const child = spawn(
       "ffmpeg",
-      ["-nostdin", "-hide_banner", "-nostats", "-i", args.videoPath, "-map", "0:v:0", "-vf", filter, "-f", "null", "-"],
+      ["-nostdin", "-hide_banner", "-nostats", "-xerror", "-i", args.videoPath, "-map", "0:v:0", "-vf", filter, "-f", "null", "-"],
       { stdio: ["ignore", "ignore", "pipe"] },
     );
     let log = "";
     child.stderr.on("data", (chunk) => (log += chunk));
     child.once("error", reject);
     child.once("close", (code) =>
-      code === 0 ? resolve(log) : reject(new Error(`ffmpeg could not read "${args.videoPath}": ${log.trim().split("\n").at(-1)}`)),
+      code === 0 ? resolve(log) : reject(new Error(`ffmpeg could not read the whole of "${args.videoPath}": ${log.trim().split("\n").at(-1)}`)),
     );
   });
 }

@@ -3,6 +3,7 @@
 <style>
   body { margin: 0; overflow: hidden; background: #000; }
   canvas { position: absolute; inset: 0; }
+  #frame { position: absolute; }
   #overlay { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
   .caption, #cache { position: absolute; bottom: 76px; font-weight: 500; font-size: 60px; line-height: 72px; white-space: pre; color: #f6ead2; text-shadow: 0 2px 18px #000c; }
   .caption { left: 112px; }
@@ -11,7 +12,7 @@
   #count { margin-left: 18px; min-width: 44px; }
   #note { bottom: auto; font-size: 44px; font-style: italic; color: #ffd9a0; }
 </style>
-<div id="overlay"><div id="cache"><span></span><div id="count"></div></div></div>
+<div id="frame"><div id="overlay"><div id="cache"><span></span><div id="count"></div></div></div></div>
 <script type="module">
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -79,16 +80,21 @@ output.forEach((_, j) => {
 });
 
 /* ---------- stage ---------- */
-const W = innerWidth, H = innerHeight, PI = Math.PI, V3 = (x, y, z) => new T.Vector3(x, y, z), rnd = rng(5);
+// The shots are composed for 16:9, so other shapes get that picture whole, in the middle.
+const SCALE = Math.min(innerWidth / 1920, innerHeight / 1080), W = Math.round(1920 * SCALE), H = Math.round(1080 * SCALE);
+const PI = Math.PI, V3 = (x, y, z) => new T.Vector3(x, y, z), rnd = rng(5);
 const renderer = new T.WebGLRenderer({ preserveDrawingBuffer: true, powerPreference: "high-performance" });
 renderer.setSize(W, H);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = T.PCFSoftShadowMap;
 renderer.toneMapping = T.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.25;
-document.body.prepend(renderer.domElement);
+const frame = document.getElementById("frame");
+frame.style.left = `${Math.floor((innerWidth - W) / 2)}px`;
+frame.style.top = `${Math.floor((innerHeight - H) / 2)}px`;
+frame.prepend(renderer.domElement);
 const overlay = document.getElementById("overlay");
-overlay.style.zoom = W / 1920;
+overlay.style.zoom = SCALE;
 const scene = new T.Scene(), M = materials();
 scene.background = new T.Color("#050302");
 

@@ -56,7 +56,8 @@ export function clayStudio({ fontFamily, width = innerWidth, height = innerHeigh
 
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(30, width / height, 0.1, 120);
   scene.background = gradientTexture([1024, 576], [[0, "#8a5580"], [0.45, "#4d3368"], [1, "#21163a"]], [512, 330, 30, 640]);
-  scene.fog = new T.Fog("#4d3368", 20, 46);
+  const back = Math.max(1, 16 / 9 / (width / height)); // in a narrow frame the camera stands this much further back
+  scene.fog = new T.Fog("#4d3368", 20 * back, 46 * back);
   scene.environment = new T.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
 
   const composer = new EffectComposer(renderer, new T.WebGLRenderTarget(width, height, { type: T.HalfFloatType, samples: 4 }));

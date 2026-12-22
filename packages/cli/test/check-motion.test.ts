@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
@@ -46,6 +46,17 @@ describe.skipIf(spawnSync("ffmpeg", ["-version"]).status !== 0)("check-motion on
   it.each(["none.mp4", "", "pipe.mp4"])("refuses %j, which is not a file", async (name) => {
     if (name === "pipe.mp4") execFileSync("mkfifo", [join(dir, name)]);
     await expect(runCheckMotionFromCli([join(dir, name)])).rejects.toThrow(/not a video file/);
+  });
+  it.each([
+    ["cut short", (bytes: Buffer) => bytes.subarray(0, Math.floor(bytes.length * 0.6))],
+    ["overwritten in the middle", (bytes: Buffer) => bytes.fill(0xff, Math.floor(bytes.length * 0.4), Math.floor(bytes.length * 0.6))],
+    ["missing its first frames", (bytes: Buffer) => bytes.fill(0, Math.floor(bytes.length * 0.1), Math.floor(bytes.length * 0.4))],
+  ])("refuses to judge a video %s", async (name, damage) => {
+    const file = join(dir, `${name}.mp4`);
+    execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "testsrc2=s=320x240:r=30:d=4",
+      "-pix_fmt", "yuv420p", "-movflags", "+faststart", file]);
+    writeFileSync(file, damage(readFileSync(file)));
+    await expect(runCheckMotionFromCli([file])).rejects.toThrow(/could not read the whole/);
   });
   it("fails on a file that is not a video", async () => {
     const file = join(dir, "text.mp4");

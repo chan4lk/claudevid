@@ -62,6 +62,38 @@ describe.skipIf(!hasChrome)("example scenes", () => {
     }
   }, 60_000);
 
+  it.each(
+    ["attention-cartoon.json", "attention-realistic.json"].flatMap((name) => [
+      [name, 640, 640] as const,
+      [name, 640, 1136] as const,
+      [name, 1000, 360] as const,
+    ]),
+  )("%s keeps its whole 16:9 picture in %i x %i", async (name, width, height) => {
+    const capture = async (size: object) => {
+      const page = await openScenePage(browser, { ...load(name), ...size });
+      const shot = await page.capture(12);
+      await page.close();
+      return shot;
+    };
+    const middle = createCanvas(640, 360);
+    middle.getContext("2d").drawImage(await loadImage(await capture({ width, height })), -(width - 640) / 2, -(height - 360) / 2);
+    const [whole, inside] = [await blocks(await capture({})), await blocks(middle.toBuffer("image/jpeg"))];
+    const difference = whole.reduce((sum, value, i) => sum + Math.abs(value - inside[i]!), 0) / whole.length;
+    expect(difference).toBeLessThan(3);
+  }, 60_000);
+
+  it.each([[640, 360], [640, 640], [640, 1136]])("the 3D example keeps its colours in %i x %i", async (width, height) => {
+    const page = await openScenePage(browser, { ...load("attention-3d.json"), width, height });
+    const image = await loadImage(await page.capture(5)); // a wide shot, with the camera far away
+    await page.close();
+    const canvas = createCanvas(width, height);
+    canvas.getContext("2d").drawImage(image, 0, 0);
+    const { data } = canvas.getContext("2d").getImageData(0, 0, width, height);
+    let green = 0; // the last token's cube
+    for (let i = 0; i < data.length; i += 4) if (data[i + 1]! > 150 && data[i]! < 110 && data[i + 2]! < 170) green++;
+    expect(green).toBeGreaterThan(100);
+  }, 60_000);
+
   it.each(examples)("%s follows its tokens, weights and cues (AC11)", async (name) => {
     const layer = load(name);
     const frame = async (params: object, cues: object) => {

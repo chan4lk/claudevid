@@ -1,5 +1,5 @@
-// Importing this package registers the `scene` layer schema. The painter needs a compiled timeline and a
-// browser to dispose of, so the render pipeline registers it through `prepareSceneLayers`.
+// Importing this package registers the `scene` layer's schema and painter. The painter works only on a
+// timeline that the render has readied with `prepareSceneLayers`, which owns the browser.
 export { sceneLayerSchema, MAX_BLUR } from "./schema.js";
 export type { SceneLayer } from "./schema.js";
 export { isSceneLayer, prepareSceneLayers, subFrameTime } from "./render.js";
