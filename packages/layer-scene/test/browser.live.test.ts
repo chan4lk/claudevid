@@ -48,6 +48,12 @@ describe.skipIf(!hasChrome)("scene pages in Chrome", () => {
     await page.close();
   });
 
+  it("opens a .htm page", async () => {
+    const page = await openScenePage(browser, layer("short.htm"));
+    expect(page.duration).toBe(3);
+    await page.close();
+  });
+
   it("reaches only its own folder (AC5)", async () => {
     // The page throws "reached: …" if anything but its own file answers; otherwise the attempts are reported.
     await expect(openScenePage(browser, layer("isolation.html"))).rejects.toThrow(/isolation\.html": (blocked|file not found)/);

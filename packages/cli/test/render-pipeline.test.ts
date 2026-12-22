@@ -478,3 +478,32 @@ describe("runRenderPipeline (FR13-FR17: scene.audio)", () => {
     warnSpy.mockRestore();
   });
 });
+
+describe("runRenderPipeline when something fails mid-render", () => {
+  const boom = new Error("boom");
+  const fail = async () => {
+    throw boom;
+  };
+
+  it.each(["paint", "write", "finish", "mux"])("cancels the encoder and reports the %s error", async (stage) => {
+    const { opts } = buildFakes();
+    const cancel = vi.fn(async () => {
+      throw new Error("cancel failed too");
+    });
+    const renderer = opts.createRendererFn!(1, 1);
+    const run = runRenderPipeline(buildSpec(), {
+      ...opts,
+      createRendererFn: () => (stage === "paint" ? { ...renderer, renderFrame: fail } : renderer),
+      createEncodePipeFn: () => ({
+        write: stage === "write" ? fail : async () => {},
+        finish: stage === "finish" ? fail : async () => {},
+        cancel,
+        onProgress: () => {},
+      }),
+      ...(stage === "mux" ? { muxOutputFn: fail } : {}),
+    });
+
+    await expect(run).rejects.toBe(boom);
+    expect(cancel).toHaveBeenCalledTimes(1);
+  });
+});

@@ -1,5 +1,5 @@
 <!doctype html><meta charset="utf-8"><title>Prefill, attention, decode: the token kitchen</title>
-<style>body{margin:0;background:#12303f;overflow:hidden}canvas{width:1920px;height:1080px;display:block}</style>
+<style>body{margin:0;background:#12303f;overflow:hidden}canvas{width:100vw;height:100vh;object-fit:contain;display:block}</style>
 <canvas width="1920" height="1080"></canvas>
 <script type="module">
 // Metaphor: the model is an oven. Token = cook in an apron. Cache slot = labelled jar: label = key, syrup = value.
@@ -135,6 +135,7 @@ function jarState(i, T) {
 }
 
 // ---------- drawing ----------
+await Promise.all([...document.fonts].map((face) => face.load())); // canvas text does not wait for a page font by itself
 const g = stage(document.querySelector("canvas"), params.fontFamily);
 
 function drawShelf(T, t, focus) {

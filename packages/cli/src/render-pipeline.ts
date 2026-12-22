@@ -567,7 +567,7 @@ export async function runRenderPipeline(
     }
   } catch (err) {
     // A failed frame leaves FFmpeg waiting on stdin, which would keep this process alive.
-    await pipe?.cancel();
+    await pipe?.cancel().catch(() => {}); // the first error is the one to report
     throw err;
   } finally {
     renderer.dispose();

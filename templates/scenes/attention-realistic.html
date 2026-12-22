@@ -44,6 +44,7 @@ if (!words(output) || output.length < 1 || output.length > 4) throw new Error("p
 checkWeights(weights, tokens.length);
 const total = weights.reduce((a, w) => a + w, 0);
 
+await Promise.all([...document.fonts].map((face) => face.load())); // cards are drawn once, so a page font must be there first
 const family = (fallback) => [params.fontFamily, fallback, SINHALA_FONTS].filter(Boolean).join(", ");
 const TYPED = family('"American Typewriter", Georgia'), ENGRAVED = family("Baskerville, Georgia");
 const SPOKEN = family('"Hoefler Text", Baskerville, Georgia');

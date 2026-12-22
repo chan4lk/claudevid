@@ -122,14 +122,11 @@ export function prepareSceneLayers(timeline: Timeline, fps: number): SceneLayers
   }
   for (const layer of layers) painters.set(layer, (frame, ctx) => paint(layer, frame, ctx));
 
-  let disposed = false;
-  return {
-    async dispose() {
-      if (disposed) return; // a later render of this timeline may own the painters by now
-      disposed = true;
-      for (const layer of layers) painters.delete(layer);
-      sources.clear();
-      await browser?.then((b) => b.close()).catch(() => {});
-    },
+  const teardown = async () => {
+    for (const layer of layers) painters.delete(layer);
+    sources.clear();
+    await browser?.then((b) => b.close()).catch(() => {});
   };
+  let disposing: Promise<void> | undefined; // runs once: a later render of this timeline may own the painters
+  return { dispose: () => (disposing ??= teardown()) };
 }

@@ -1,6 +1,7 @@
 // Every example under templates/scenes, opened in Chrome; skipped without it.
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { createCanvas, loadImage } from "@napi-rs/canvas";
 import type { Browser } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { launchChrome, openScenePage } from "../src/browser.js";
@@ -14,6 +15,15 @@ function load(name: string) {
   const spec = JSON.parse(readFileSync(root + name, "utf8"));
   const layer = sceneLayerSchema.parse(spec.scenes[0].layers[0]);
   return { ...layer, src: root + layer.src, width: 640, height: 360 };
+}
+
+/** The picture as 64 x 36 blocks, to compare renders of different sizes. */
+async function blocks(jpeg: Buffer): Promise<Uint8ClampedArray> {
+  const canvas = createCanvas(64, 36);
+  const ctx = canvas.getContext("2d");
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(await loadImage(jpeg), 0, 0, 64, 36);
+  return ctx.getImageData(0, 0, 64, 36).data;
 }
 
 describe.skipIf(!hasChrome)("example scenes", () => {
@@ -37,6 +47,19 @@ describe.skipIf(!hasChrome)("example scenes", () => {
     await page.capture(20);
     expect((await page.capture(12)).equals(first)).toBe(true);
     await page.close();
+  }, 60_000);
+
+  it.each(examples)("%s shows the same whole picture at any size", async (name) => {
+    const seen: Uint8ClampedArray[] = [];
+    for (const [width, height] of [[1920, 1080], [1280, 720], [640, 360]] as const) {
+      const page = await openScenePage(browser, { ...load(name), width, height });
+      seen.push(await blocks(await page.capture(12)));
+      await page.close();
+    }
+    for (const small of seen.slice(1)) {
+      const difference = small.reduce((sum, value, i) => sum + Math.abs(value - seen[0]![i]!), 0) / small.length;
+      expect(difference).toBeLessThan(6);
+    }
   }, 60_000);
 
   const badWeights = [[0.5, 0.5], [1.2, -0.1, -0.1, 0, 0], [0.5, 0.5, 0.5, 0, 0], ["1", 0, 0, 0, 0]];
