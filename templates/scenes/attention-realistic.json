@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "width": 1920,
+  "height": 1080,
+  "fps": 60,
+  "background": "#000000",
+  "meta": {
+    "title": "Attention, realistic kit",
+    "description": "Prefill, attention and decode on a clerk's desk. The kit averages its own shutter, so the layer keeps blur at 1."
+  },
+  "scenes": [
+    {
+      "id": "attention",
+      "duration": 24,
+      "layers": [
+        {
+          "type": "scene",
+          "src": "attention-realistic.html",
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080,
+          "blur": 1,
+          "params": {
+            "tokens": ["The", "cat", "sat", "on", "the"],
+            "output": ["mat", "."],
+            "weights": [0.05, 0.3, 0.3, 0.25, 0.1]
+          },
+          "cues": { "prefill": 5.1, "attention": 9.6, "blend": 13, "decode": 16.4 }
+        }
+      ]
+    }
+  ]
+}
