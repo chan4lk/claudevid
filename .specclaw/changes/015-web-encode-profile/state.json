@@ -1,0 +1,12 @@
+{
+  "change": "015-web-encode-profile",
+  "phase": "build",
+  "branch": "",
+  "size": "bounded",
+  "phases": {
+    "proposal": {"status":"approved","at":"2026-12-23T16:46:00Z"},
+    "spec": {"status":"done","at":"2026-12-23T16:46:00Z"},
+    "tasks": {"status":"done","at":"2026-12-23T16:46:01Z"},
+    "build": {"status":"done","at":"2026-12-23T16:46:01Z"}
+  }
+}

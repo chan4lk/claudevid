@@ -8,7 +8,7 @@ import { dirname, resolve as resolvePath } from "node:path";
 
 import { parseSpec } from "@claudevid/core";
 
-import { ArgError, findFlagValue, findStyle, hasFlag, type SceneStyle } from "../args.js";
+import { ArgError, findFlagValue, findProfile, findStyle, hasFlag, type RenderProfile, type SceneStyle } from "../args.js";
 import { runRenderPipeline } from "../render-pipeline.js";
 import { resolveSceneAudioPaths } from "../scene-audio-paths.js";
 
@@ -22,7 +22,8 @@ export interface RenderCommandArgs {
    * `captions` is not also set. */
   captionsAllowPartial: boolean;
   cpuEncode: boolean;
-  profile?: string;
+  /** Defaults to `final`. */
+  profile?: RenderProfile;
   /** spec.md FR8 — extra allowed root for `scene.audio.src` resolution, in addition to the spec
    * file's own directory. */
   audioRoot?: string;
@@ -69,7 +70,7 @@ export function parseRenderArgs(argv: string[]): RenderCommandArgs {
     throw new ArgError("--captions-allow-partial requires --captions");
   }
 
-  return { specPath, outPath, force, captions, cpuEncode, captionsAllowPartial, audioRoot, style: findStyle(argv) };
+  return { specPath, outPath, force, captions, cpuEncode, captionsAllowPartial, audioRoot, profile: findProfile(argv), style: findStyle(argv) };
 }
 
 /**
@@ -117,7 +118,7 @@ export async function runRender(args: RenderCommandArgs, deps: RenderDeps): Prom
   let pipelineResult: { skippedCaptionSceneIds: string[] };
   try {
     pipelineResult = await deps.runRenderPipeline(spec, {
-      profileName: "final",
+      profileName: args.profile ?? "final",
       outputPath: args.outPath,
       captions: args.captions,
       captionsAllowPartial: args.captionsAllowPartial,

@@ -25,6 +25,7 @@ Commands:
   validate <spec>                validate a VideoSpec JSON file
   preview <spec>                 render a contact-sheet preview
   render <spec> --out <file>     render a spec to a video file
+                                 (--profile web for a smaller file; final is the default)
                                  (preview and render take --style 3d|cartoon|realistic)
   generate <prompt>              generate a VideoSpec from a prompt
   batch <dir>                    render every spec in a directory

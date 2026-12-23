@@ -94,6 +94,8 @@ style when you render:
 claudevid render specs/attention.json --style cartoon --out video.mp4   # 3d, cartoon or realistic
 ```
 
+Add `--profile web` to `render` for a file less than half the size (8 Mbps instead of 18).
+
 `--style` works with `render` and `preview`. It swaps every page named `<name>-<style>.html` for its
 version in the chosen style, and sets the `blur` that suits it. Without it, the `src` in the spec
 decides. The three pages share their values: `tokens` (3 to 8), `output` (1 to 4), `weights`, `fontFamily`, the cues, and

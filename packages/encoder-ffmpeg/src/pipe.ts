@@ -17,7 +17,7 @@ import { once } from "node:events";
 import { createInterface } from "node:readline";
 
 import { buildArgv } from "./argv.js";
-import { resolveProfile } from "./profiles.js";
+import { resolveProfile, type ProfileName } from "./profiles.js";
 import type { TempRun } from "./temp.js";
 import type { ArgvInput, EncoderCapabilities, FrameGeometry, ProgressEvent } from "./types.js";
 
@@ -88,7 +88,7 @@ function pushRing(buf: string[], line: string, max: number): void {
 }
 
 export interface EncodeOptions {
-  profileName: "preview" | "final";
+  profileName: ProfileName;
   geometry: FrameGeometry;
   outputPath: string;
   /** Caller-supplied, e.g. from a prior `probe()` call — `createEncodePipe` never probes for

@@ -16,6 +16,17 @@ export function hasFlag(argv: string[], flag: string): boolean {
   return argv.includes(flag);
 }
 
+export const RENDER_PROFILES = ["final", "web"] as const;
+export type RenderProfile = (typeof RENDER_PROFILES)[number];
+
+/** `--profile <name>`: which encoder profile `render` uses. */
+export function findProfile(argv: string[]): RenderProfile {
+  const value = findFlagValue(argv, "--profile") ?? "final";
+  const profile = RENDER_PROFILES.find((name) => name === value);
+  if (!profile) throw new ArgError(`--profile must be one of ${RENDER_PROFILES.join(", ")}, got "${value}"`);
+  return profile;
+}
+
 export const SCENE_STYLES = ["3d", "cartoon", "realistic"] as const;
 export type SceneStyle = (typeof SCENE_STYLES)[number];
 

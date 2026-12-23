@@ -24,7 +24,7 @@ import {
   type WordTiming,
   type AudioTrack,
 } from "@claudevid/audio";
-import { probe, createEncodePipe, createTempRun } from "@claudevid/encoder-ffmpeg";
+import { probe, createEncodePipe, createTempRun, type ProfileName } from "@claudevid/encoder-ffmpeg";
 import { createRenderer, createFrameBuffer, registerPainter } from "@claudevid/renderer-canvas";
 import { compileMotion, createResolver } from "@claudevid/motion";
 import {
@@ -44,7 +44,7 @@ type Scene = VideoSpec["scenes"][number];
 type NarrationBlock = NonNullable<Scene["narration"]>[number];
 
 export interface RenderPipelineOptions {
-  profileName: "preview" | "final";
+  profileName: ProfileName;
   outputPath: string;
   captions?: boolean;
   /** With `captions`, render anyway when some scenes use `scene.audio` (spec.md FR17): those
