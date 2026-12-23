@@ -1,6 +1,6 @@
 # Project Context
 
-_Last updated: 2026-12-22 — 014-scene-layer_
+_Last updated: 2026-12-23 — 015-web-encode-profile_
 
 ## Architecture Overview
 
@@ -31,4 +31,5 @@ pnpm monorepo. `packages/core` parses a JSON video spec; layer packages register
 
 ## Recent Decisions
 
+- 015: `render --profile web` (8 Mbps) beside the default `final` (18 Mbps). `PROFILE_TABLE` in `packages/encoder-ffmpeg` is the one list of profiles.
 - 014: one `scene` layer for every animation style, instead of one layer type per style.
