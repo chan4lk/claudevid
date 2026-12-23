@@ -1,0 +1,14 @@
+{
+  "change": "015-web-encode-profile",
+  "phase": "pr",
+  "branch": "",
+  "size": "bounded",
+  "phases": {
+    "proposal": {"status":"approved","at":"2026-12-23T16:46:00Z"},
+    "spec": {"status":"done","at":"2026-12-23T16:46:00Z"},
+    "tasks": {"status":"done","at":"2026-12-23T16:46:01Z"},
+    "build": {"status":"done","at":"2026-12-23T16:46:01Z"},
+    "verify": {"status":"passed","at":"2026-12-23T16:47:30Z","verdict":"PASS"},
+    "pr": {"status":"raised","at":"2026-12-23T16:48:34Z","url":"https://github.com/chan4lk/claudevid/pull/14"}
+  }
+}

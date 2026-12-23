@@ -1,0 +1,6 @@
+# Follow-ups
+
+Deferred by the review loop: minors and pre-existing findings.
+
+- [minor B4] `packages/cli/src/commands/render.ts:121` The default profile is defined twice: `findProfile()` in packages/cli/src/args.ts returns "final" when the flag is absent, and `runRender` applies `args.profile ?? "final"` again. If one default is changed, parsed CLI calls and direct `runRender` callers will use different profiles. Fix: keep the default in one place, for example by making `profile` required in `RenderCommandArgs` and dropping the `??` fallback, or by exporting a single default constant that both use. (round 1) <!-- fp:25bc6ba90be2 class:other -->
+- [minor B4] `packages/cli/src/commands/render.ts:121` The default profile "final" is written twice: in findProfile() (packages/cli/src/args.ts:24) and again here as `args.profile ?? "final"`. parseRenderArgs always sets `profile`, so this fallback only serves callers that build RenderCommandArgs by hand, and the two defaults can drift apart. Fix: make `profile` a required field of RenderCommandArgs and pass `args.profile` directly, or export one DEFAULT_RENDER_PROFILE constant and use it in both places. (round 2) <!-- fp:fb4783f11e75 class:other -->

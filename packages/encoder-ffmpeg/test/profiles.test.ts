@@ -47,6 +47,14 @@ describe("resolveProfile — VideoToolbox available", () => {
   });
 });
 
+describe("resolveProfile — web profile", () => {
+  it("uses 8000 kbps", () => {
+    const result = resolveProfile("web", { ffmpegPresent: true, h264_videotoolbox: true, libx264: true });
+
+    expect(result.resolved).toEqual({ codec: "h264_videotoolbox", bitrateKbps: 8000 });
+  });
+});
+
 describe("resolveProfile — cpuEncode explicitly requested", () => {
   it("picks libx264 with no fallbackNotice even though VideoToolbox is available", () => {
     const result = resolveProfile(

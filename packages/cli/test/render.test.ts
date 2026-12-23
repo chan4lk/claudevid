@@ -50,7 +50,20 @@ describe("parseRenderArgs (FR4)", () => {
       cpuEncode: false,
       captionsAllowPartial: false,
       audioRoot: undefined,
+      profile: "final",
     });
+  });
+
+  it("parses --profile web", () => {
+    expect(parseRenderArgs(["spec.json", "--out", "out.mp4", "--profile", "web"]).profile).toBe("web");
+  });
+
+  it.each([["preview"], ["wbe"], [""]])("rejects --profile %j", (name) => {
+    expect(() => parseRenderArgs(["spec.json", "--out", "out.mp4", "--profile", name])).toThrow(ArgError);
+  });
+
+  it("rejects --profile without a value", () => {
+    expect(() => parseRenderArgs(["spec.json", "--out", "out.mp4", "--profile"])).toThrow(ArgError);
   });
 
   it("parses --force, --captions, and --cpu-encode", () => {
@@ -168,6 +181,15 @@ describe("runRender (FR4/Edge Cases)", () => {
         force: false,
       }),
     );
+  });
+
+  it("passes the chosen profile to the pipeline", async () => {
+    const runRenderPipeline = vi.fn().mockResolvedValue({ skippedCaptionSceneIds: [] });
+    const args = parseRenderArgs(["spec.json", "--out", "out.mp4", "--profile", "web"]);
+
+    await runRender(args, { readFile: () => VALID_SPEC, exists: () => false, runRenderPipeline });
+
+    expect(runRenderPipeline).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ profileName: "web" }));
   });
 
   it("reports failure with diagnostics for an invalid spec, and never calls the pipeline", async () => {

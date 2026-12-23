@@ -5,13 +5,14 @@
 
 import type { EncoderCapabilities, ResolvedProfile } from "./types.js";
 
-/** `preview`/`final` only — `hevc`/`master`/`web`/vertical presets are cut (party-po WARN: no
- * stated value beyond "the table exists"). Codec + bitrate only, never dimensions — output
+/** `hevc`/`master`/vertical presets are cut (party-po WARN: no stated value beyond "the table
+ * exists"). Codec + bitrate only, never dimensions — output
  * resolution has exactly one source of truth (`VideoSpec.width`/`height`, not this table). */
 export const PROFILE_TABLE = {
   preview: { bitrateKbps: 4000 }, // fast draft loop (change 007)
   final: { bitrateKbps: 18000 }, // YouTube / general delivery — high end of the recommended
   //                                16-20M range, see FR6
+  web: { bitrateKbps: 8000 }, // smaller files: quicker copies and uploads (change 015)
 } as const;
 
 export type ProfileName = keyof typeof PROFILE_TABLE;
