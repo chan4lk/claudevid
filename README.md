@@ -87,6 +87,7 @@ A spec is a list of scenes, each with layers:
 | `--profile web` | 8 Mbps: up to 55% smaller, for quicker copies and uploads |
 | `--style 3d\|cartoon\|realistic` | Uses the version of each scene page in that style |
 | `--captions` | Adds captions from the narration |
+| `--captions-allow-partial` | With `--captions`: renders even if some scenes use recorded audio, which get no captions |
 | `--audio-root <dir>` | Also allows recorded audio from this folder |
 | `--cpu-encode` | Encodes with x264 instead of Apple's hardware encoder |
 | `--force` | Overwrites an existing output file |
